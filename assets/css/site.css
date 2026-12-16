@@ -381,6 +381,130 @@ img { max-width: 100%; display: block; }
 .wiring-diagram .placeholder { aspect-ratio: 16 / 7; min-height: 200px; }
 .wiring-diagram img { width: 100%; height: auto; object-fit: contain; }
 
+.more-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+.more-photos__item { margin: 0; }
+.more-photos__item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.more-photos__item figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); }
+/* a single extra photo sits beside its caption instead of stretching full width */
+.more-photos:has(> :only-child) .more-photos__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.more-photos:has(> :only-child) figcaption { margin-top: 0; font-size: 15px; }
+@media (max-width: 620px) {
+  .more-photos:has(> :only-child) .more-photos__item { grid-template-columns: 1fr; gap: 0; }
+  .more-photos:has(> :only-child) figcaption { margin-top: 10px; }
+}
+
+/* ---------- generated wiring diagram ---------- */
+:root {
+  --w0: #b0531c; /* copper */
+  --w1: #1f7a55; /* green */
+  --w2: #2f5fb3; /* blue */
+  --w3: #8a3fa8; /* purple */
+  --w4: #c23b4e; /* red */
+  --w5: #a67c00; /* amber */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --w0: #e38a50;
+    --w1: #5cc49a;
+    --w2: #7fa6f2;
+    --w3: #c88fe3;
+    --w4: #ef7f8f;
+    --w5: #e2b84a;
+  }
+}
+
+.circuit {
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.circuit__scroll {
+  overflow-x: auto;
+  padding: 10px;
+  background-image: radial-gradient(var(--line) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+.circuit svg { display: block; width: 100%; height: auto; margin-inline: auto; }
+.circuit__caption {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.circuit__swipe { display: none; }
+@media (max-width: 640px) { .circuit__swipe { display: inline; } }
+.wiring-diagram { margin-top: 20px; }
+
+.wd-node rect { fill: var(--card); stroke: var(--line-strong); stroke-width: 1.2; }
+.wd-board rect { fill: var(--ink); stroke: none; }
+.wd-head { font: 600 13px var(--font-mono); fill: var(--ink); }
+.wd-note { font: 11px var(--font-mono); fill: var(--muted); }
+.wd-pin { font: 12px var(--font-mono); fill: var(--ink-soft); }
+.wd-board .wd-head,
+.wd-board .wd-pin { fill: var(--paper); }
+.wd-pad { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.wd-node { transition: opacity 0.15s ease; outline: none; }
+.wd-node:not(.wd-board) { cursor: pointer; }
+.wd-node:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
+.wd-node.wd-off rect { stroke-dasharray: 5 4; }
+.wd-node.wd-off { opacity: 0.6; }
+
+.wd-wire { fill: none; stroke-width: 2.2; stroke-linecap: round; transition: opacity 0.15s ease, stroke-width 0.15s ease; }
+.wd-wire.wd-off { stroke-dasharray: 6 5; opacity: 0.55; }
+.wd-c0 { stroke: var(--w0); }
+.wd-c1 { stroke: var(--w1); }
+.wd-c2 { stroke: var(--w2); }
+.wd-c3 { stroke: var(--w3); }
+.wd-c4 { stroke: var(--w4); }
+.wd-c5 { stroke: var(--w5); }
+.wd.is-focus .wd-wire:not(.is-on) { opacity: 0.12; }
+.wd.is-focus .wd-node:not(.is-on):not(.wd-board) { opacity: 0.35; }
+.wd-wire.is-on { stroke-width: 3.4; opacity: 1; }
+
+/* pin table groups (one per part) */
+.pins .pins__group th {
+  padding: 14px 8px 6px 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.pins tbody:first-of-type .pins__group th { padding-top: 10px; }
+.pins tbody.is-off td { color: var(--muted); }
+.pins tbody.is-off td.mono { color: var(--muted); }
+.pins__tag {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  border: 1px dashed var(--line-strong);
+}
+.pins tbody tr:last-child td { border-bottom: 0; }
+
 .section { padding: 48px 0 8px; }
 .section__title {
   display: flex;

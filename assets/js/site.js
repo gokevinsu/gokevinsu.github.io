@@ -83,6 +83,7 @@
     img.addEventListener("error", () => {
       i += 1;
       if (i < candidates.length) img.src = assetUrl(p, candidates[i]);
+      else if (opts.hideIfMissing) slot.remove();
       else slot.replaceChildren(placeholder());
     });
     img.addEventListener("load", () => slot.classList.add("is-loaded"));
@@ -213,8 +214,260 @@
     );
   }
 
+  // --- circuit: wiring diagram + pin table ------------------------------------
+  // Both are built from p.circuit.parts, so they can never disagree.
+  // A wire's `to` is either a board pin ("GPIO 15") or "<partId>:<pin>".
+
+  function parseCircuit(p) {
+    const c = p.circuit;
+    if (!c || !c.parts || !c.parts.length) return null;
+
+    const nodes = new Map();
+    const board = { id: "board", label: c.boardLabel || p.board, isBoard: true, col: 0, left: [], right: [] };
+    nodes.set("board", board);
+    c.parts.forEach((part, i) =>
+      nodes.set(part.id, { ...part, idx: i, col: null, left: [], right: [] })
+    );
+
+    const wires = [];
+    for (const part of c.parts) {
+      for (const w of part.wires || []) {
+        const m = /^([\w-]+):(.+)$/.exec(w.to);
+        const target = m && nodes.has(m[1]) ? { node: m[1], pin: m[2] } : { node: "board", pin: w.to };
+        wires.push({ a: part.id, aPin: w.pin, b: target.node, bPin: target.pin, off: !!(part.off || w.off), idx: nodes.get(part.id).idx });
+      }
+    }
+
+    // Columns: parts wired to the board sit next to it; parts wired only to
+    // other parts sit one column further out.
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const n of nodes.values()) {
+        if (n.col !== null) continue;
+        const cols = wires
+          .filter((w) => w.a === n.id || w.b === n.id)
+          .map((w) => nodes.get(w.a === n.id ? w.b : w.a).col)
+          .filter((x) => x !== null);
+        if (cols.length) {
+          n.col = Math.min(...cols) + 1;
+          changed = true;
+        }
+      }
+    }
+    for (const n of nodes.values()) if (n.col === null) n.col = 1;
+
+    // Each pin goes on the side facing what it connects to.
+    const addPin = (node, side, name) => {
+      if (!node[side].includes(name)) node[side].push(name);
+    };
+    for (const w of wires) {
+      const A = nodes.get(w.a);
+      const B = nodes.get(w.b);
+      addPin(A, B.col > A.col ? "right" : "left", w.aPin);
+      addPin(B, A.col > B.col ? "right" : "left", w.bPin);
+    }
+    return { nodes, wires };
+  }
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function s(tag, attrs, ...children) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) el.setAttribute(k, v);
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      el.append(child instanceof Node ? child : document.createTextNode(child));
+    }
+    return el;
+  }
+
+  function circuitDiagram(p) {
+    const parsed = parseCircuit(p);
+    if (!parsed) return null;
+    const { nodes, wires } = parsed;
+
+    const PITCH = 24; // vertical space per pin
+    const CHAR = 7.4; // approx. width of one 12px monospace character
+    const PAD = 12;
+    const GAP_Y = 18;
+    const COL_GAP = 150;
+    const MARGIN = 14;
+
+    // Size every box.
+    for (const n of nodes.values()) {
+      n.head = n.note ? 50 : 36;
+      const rows = Math.max(n.left.length, n.right.length, 1);
+      n.h = n.head + rows * PITCH + 6;
+      const longest = (list) => list.reduce((m, x) => Math.max(m, [...x].length), 0);
+      const pinsW = (longest(n.left) + longest(n.right)) * CHAR + (n.left.length && n.right.length ? 36 : 20);
+      const headW = Math.max([...n.label].length * (CHAR + 0.8), n.note ? [...n.note].length * 6.4 : 0);
+      n.w = Math.ceil(Math.max(pinsW, headW, n.isBoard ? 120 : 96) + PAD * 2);
+    }
+
+    const colsCount = Math.max(...[...nodes.values()].map((n) => n.col)) + 1;
+    const columns = Array.from({ length: colsCount }, () => []);
+    for (const n of nodes.values()) columns[n.col].push(n);
+
+    const pinY = (n, side, name) => n.y + n.head + n[side].indexOf(name) * PITCH + PITCH / 2;
+    const otherEnds = (n) =>
+      wires
+        .filter((w) => w.a === n.id || w.b === n.id)
+        .map((w) => (w.a === n.id ? { node: nodes.get(w.b), pin: w.bPin } : { node: nodes.get(w.a), pin: w.aPin }));
+
+    // Column 1: stacked in the order listed.
+    let cursor = 0;
+    for (const n of columns[1] || []) {
+      n.y = cursor;
+      cursor += n.h + GAP_Y;
+    }
+    // Further columns: placed beside whatever they connect to.
+    for (let k = 2; k < colsCount; k++) {
+      const placed = columns[k].map((n) => {
+        const ys = otherEnds(n)
+          .filter((e) => e.node.col < k)
+          .map((e) => pinY(e.node, e.node.right.includes(e.pin) ? "right" : "left", e.pin));
+        return { n, bary: ys.reduce((a, b) => a + b, 0) / (ys.length || 1) };
+      });
+      placed.sort((x, y) => x.bary - y.bary);
+      let bottom = -Infinity;
+      for (const { n, bary } of placed) {
+        n.y = Math.max(bary - n.head - (n.left.length * PITCH) / 2, bottom + GAP_Y, 0);
+        bottom = n.y + n.h;
+      }
+    }
+    // Board: pins ordered to match what they connect to, so wires don't cross.
+    const board = nodes.get("board");
+    const targetY = (pin) => {
+      const ys = wires
+        .filter((w) => w.b === "board" && w.bPin === pin)
+        .map((w) => {
+          const n = nodes.get(w.a);
+          return pinY(n, "left", w.aPin);
+        });
+      return ys.reduce((a, b) => a + b, 0) / ys.length;
+    };
+    board.right.sort((a, b) => targetY(a) - targetY(b));
+    const col1Bottom = Math.max(0, ...(columns[1] || []).map((n) => n.y + n.h));
+    board.y = Math.max(0, (col1Bottom - board.h) / 2);
+
+    // Shift everything down if the board is taller than the parts column.
+    const top = Math.min(...[...nodes.values()].map((n) => n.y));
+    for (const n of nodes.values()) n.y += MARGIN - top;
+
+    // Horizontal positions.
+    let x = MARGIN;
+    const colW = columns.map((col) => Math.max(...col.map((n) => n.w)));
+    columns.forEach((col, k) => {
+      for (const n of col) n.x = k === 0 ? x + colW[k] - n.w : x;
+      x += colW[k] + COL_GAP;
+    });
+    const width = x - COL_GAP + MARGIN;
+    const height = Math.max(...[...nodes.values()].map((n) => n.y + n.h)) + MARGIN;
+
+    // Draw.
+    const svg = s("svg", {
+      class: "wd",
+      viewBox: `0 0 ${width} ${height}`,
+      role: "img",
+      "aria-label": `Wiring diagram: ${p.board} connected to ${[...nodes.values()].filter((n) => !n.isBoard).map((n) => n.label).join(", ")}. The pin table below lists every connection.`,
+      // never shrink below readable size (scrolls instead), never blow up small diagrams
+      style: `min-width:${Math.min(width, 600)}px;max-width:${Math.round(width * 1.15)}px`,
+    });
+
+    const wireEls = [];
+    const wireLayer = s("g", { class: "wd-wires" });
+    for (const w of wires) {
+      const A = nodes.get(w.a);
+      const B = nodes.get(w.b);
+      const [L, Lpin, R, Rpin] = A.col < B.col ? [A, w.aPin, B, w.bPin] : [B, w.bPin, A, w.aPin];
+      const x1 = L.x + L.w;
+      const y1 = pinY(L, "right", Lpin);
+      const x2 = R.x;
+      const y2 = pinY(R, "left", Rpin);
+      const dx = Math.max(40, (x2 - x1) / 2);
+      const path = s("path", {
+        class: `wd-wire wd-c${w.idx % 6}${w.off ? " wd-off" : ""}`,
+        d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`,
+      });
+      path.dataset.a = w.a;
+      path.dataset.b = w.b;
+      wireEls.push(path);
+      wireLayer.append(path);
+    }
+    svg.append(wireLayer);
+
+    for (const n of nodes.values()) {
+      const g = s("g", {
+        class: `wd-node${n.isBoard ? " wd-board" : ""}${n.off ? " wd-off" : ""}`,
+        tabindex: n.isBoard ? null : "0",
+      });
+      g.append(s("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: n.isBoard ? 10 : 8 }));
+      g.append(s("text", { class: "wd-head", x: n.x + PAD, y: n.y + 23 }, n.label));
+      if (n.note) g.append(s("text", { class: "wd-note", x: n.x + PAD, y: n.y + 39 }, n.note));
+      for (const side of ["left", "right"]) {
+        n[side].forEach((name) => {
+          const y = pinY(n, side, name);
+          const ex = side === "left" ? n.x : n.x + n.w;
+          g.append(s("circle", { class: "wd-pad", cx: ex, cy: y, r: 3.6 }));
+          g.append(
+            s(
+              "text",
+              {
+                class: "wd-pin",
+                x: side === "left" ? n.x + 11 : n.x + n.w - 11,
+                y: y + 4,
+                "text-anchor": side === "left" ? "start" : "end",
+              },
+              name
+            )
+          );
+        });
+      }
+      if (!n.isBoard) {
+        // Hover or focus a part to highlight its wires.
+        const on = () => {
+          svg.classList.add("is-focus");
+          g.classList.add("is-on");
+          for (const el of wireEls) {
+            if (el.dataset.a === n.id || el.dataset.b === n.id) {
+              el.classList.add("is-on");
+              wireLayer.append(el); // bring to front
+            }
+          }
+        };
+        const off = () => {
+          svg.classList.remove("is-focus");
+          g.classList.remove("is-on");
+          for (const el of wireEls) el.classList.remove("is-on");
+        };
+        g.addEventListener("mouseenter", on);
+        g.addEventListener("mouseleave", off);
+        g.addEventListener("focus", on);
+        g.addEventListener("blur", off);
+      }
+      svg.append(g);
+    }
+
+    return h(
+      "figure",
+      { class: "circuit" },
+      h("div", { class: "circuit__scroll" }, svg),
+      h(
+        "figcaption",
+        { class: "circuit__caption" },
+        "Drawn from the pin numbers in the code. Power and ground wires aren't shown. Point at a part to highlight its wires.",
+        h("span", { class: "circuit__swipe" }, " Swipe sideways to see all of it.")
+      )
+    );
+  }
+
   function pinTable(p) {
-    if (!p.pins || !p.pins.length) return null;
+    const parsed = parseCircuit(p);
+    if (!parsed) return null;
+    const { nodes } = parsed;
+    const describe = (to) => {
+      const m = /^([\w-]+):(.+)$/.exec(to);
+      return m && nodes.has(m[1]) ? `${nodes.get(m[1]).label} ${m[2]}` : `${p.board} ${to}`;
+    };
     return h(
       "div",
       { class: "panel" },
@@ -222,14 +475,20 @@
       h(
         "table",
         { class: "pins" },
-        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Connects to"), h("th", { scope: "col" }, `${p.board} pin`))),
-        h(
-          "tbody",
-          {},
-          p.pins.map((row) => h("tr", {}, h("td", {}, row.signal), h("td", { class: "mono" }, row.pin)))
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Part pin"), h("th", { scope: "col" }, "Connects to"))),
+        p.circuit.parts.map((part) =>
+          h(
+            "tbody",
+            { class: part.off ? "is-off" : null },
+            h(
+              "tr",
+              { class: "pins__group" },
+              h("th", { scope: "colgroup", colspan: 2 }, part.label, part.off ? h("span", { class: "pins__tag" }, "unplugged") : null)
+            ),
+            (part.wires || []).map((w) => h("tr", {}, h("td", {}, w.pin), h("td", { class: "mono" }, describe(w.to))))
+          )
         )
-      ),
-      h("p", { class: "panel__note" }, "From the pin numbers in the code.")
+      )
     );
   }
 
@@ -240,6 +499,28 @@
       { class: "panel" },
       h("h3", { class: "panel__title" }, "Parts"),
       h("ul", { class: "parts" }, p.parts.map((x) => h("li", {}, x)))
+    );
+  }
+
+  // Extra photos listed in projects.js as morePhotos: [{ file, alt, caption }]
+  function morePhotos(p) {
+    if (!p.morePhotos || !p.morePhotos.length) return null;
+    return h(
+      "div",
+      { class: "more-photos" },
+      p.morePhotos.map((ph) => {
+        const src = assetUrl(p, ph.file);
+        return h(
+          "figure",
+          { class: "more-photos__item" },
+          h(
+            "a",
+            { class: "media__zoom", href: src, target: "_blank", rel: "noopener", title: "Open full size" },
+            h("img", { src, alt: ph.alt || "", loading: "lazy", decoding: "async" })
+          ),
+          ph.caption ? h("figcaption", {}, ph.caption) : null
+        );
+      })
     );
   }
 
@@ -296,6 +577,7 @@
           )
         ),
         mediaSlot(p, "photo", { className: "project-photo", zoomable: true, eager: true }),
+        morePhotos(p),
 
         section(
           "What it does",
@@ -307,7 +589,8 @@
         section(
           "Wiring",
           "wiring",
-          mediaSlot(p, "wiring", { className: "wiring-diagram", zoomable: true }),
+          circuitDiagram(p),
+          mediaSlot(p, "wiring", { className: "wiring-diagram", zoomable: true, hideIfMissing: !!p.circuit }),
           h("div", { class: "panels" }, pinTable(p), partsList(p))
         ),
 

@@ -9,32 +9,67 @@ JavaScript with no build step, so GitHub Pages serves it as-is.
 index.html                  home page (project grid)
 projects/<slug>/index.html  one small page per project
 projects/<slug>/photo.jpg   project photo        (add these)
-projects/<slug>/wiring.svg  wiring diagram       (add these)
-assets/js/projects.js       ALL the text: titles, descriptions, parts, pins
+projects/<slug>/wiring.svg  optional hand-drawn wiring diagram
+assets/js/projects.js       ALL the content: text, parts, and each project's circuit
 assets/js/site.js           turns projects.js into pages
 assets/css/site.css         styles
 ```
 
-## Add a photo or wiring diagram
+## Add a photo
 
-Drop the file into the project's folder with one of these names. The page picks it up
-automatically, with no code change needed:
+Drop the file into the project's folder as `photo.jpg` (or `.jpeg`, `.png`, `.webp`).
+The page picks it up automatically. Until then it shows a "coming soon" placeholder; when
+you preview locally, the placeholder also shows which file name to add.
 
-| What   | File names tried, in order                      |
-|--------|-------------------------------------------------|
-| Photo  | `photo.jpg`, `photo.jpeg`, `photo.png`, `photo.webp` |
-| Wiring | `wiring.svg`, `wiring.png`, `wiring.jpg`        |
+More photos: put them in the same folder and list them under `morePhotos` in
+`projects.js` (see `game2` for an example).
 
-Until a file exists the page shows a "coming soon" placeholder. When you preview locally,
-the placeholder also shows which file name to add.
+Before adding a phone photo, remove its location data (GPS) — phones save where the
+photo was taken inside the file. Keep photos under ~500 KB (about 1600 px wide is plenty).
 
-Keep photos under ~500 KB (about 1600 px wide is plenty).
+## Wiring diagrams
+
+Each project's wiring diagram **and** its pin table are drawn by the page from the
+`circuit` in `projects.js`, so they always agree. Each part lists its pins and what each
+one connects to:
+
+```js
+circuit: {
+  parts: [
+    {
+      id: "amp",                    // short name, used to wire other parts to this one
+      label: "I2S amplifier",       // shown in the box
+      note: "e.g. MAX98357A",       // optional second line
+      wires: [
+        { pin: "LRC", to: "GPIO 15" },   // to a pin on the main board
+      ],
+    },
+    {
+      id: "speaker",
+      label: "Speaker",
+      wires: [
+        { pin: "+", to: "amp:OUT+" },    // to pin OUT+ on the part with id "amp"
+      ],
+    },
+  ],
+},
+```
+
+- Use the same board pin name everywhere it's shared (like `"A4 (SDA)"` for an I2C bus)
+  and the diagram joins them on one pin.
+- Add `off: true` to a part that's unplugged for now; it's drawn dashed.
+- Power and ground wires are left out to keep diagrams readable.
+
+To also show a hand-drawn diagram (from Fritzing, Wokwi, or a photo of a sketch), save it as
+`wiring.svg`, `wiring.png` or `wiring.jpg` in the project folder. It appears under the
+drawn one.
 
 ## Add a new project
 
 1. Copy one of the folders in `projects/` and rename it to the repo name (e.g. `projects/wifiSend/`).
 2. In that folder's `index.html`, change the three places that say the old repo name.
-3. Add an entry to `window.PROJECTS` in `assets/js/projects.js` with the same `slug`.
+3. Add an entry to `window.PROJECTS` in `assets/js/projects.js` with the same `slug`,
+   including its `circuit` (see above).
 
 ## Preview locally
 

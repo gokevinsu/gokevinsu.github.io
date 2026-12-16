@@ -1,10 +1,15 @@
 /*
  * Site content. Edit this file to change text, add projects, or reorder them.
  *
- * Photos and wiring diagrams are found automatically by file name — no edit here needed:
+ * Photos are found automatically by file name — no edit here needed:
  *   projects/<slug>/photo.jpg   (or .png / .webp)
+ *
+ * Wiring diagrams and pin tables are drawn from each project's `circuit`.
+ * A hand-drawn diagram (e.g. from Fritzing) can be added as
  *   projects/<slug>/wiring.svg  (or .png / .jpg)
+ * and is shown under the drawn one.
  * To use a different file name, set `photo` or `wiring` on the project below.
+ * Extra photos: list them in `morePhotos` ({ file, alt, caption }); see game2.
  *
  * DRAFT NOTE: descriptions were written from reading the code. Boards marked
  * in `boardGuess` were inferred from the libraries the code uses — confirm them.
@@ -51,12 +56,32 @@ window.PROJECTS = [
       "8 Ω, 2 W speaker",
       "USB power",
     ],
-    pins: [
-      { signal: "Amp LRC (word select)", pin: "GPIO 15" },
-      { signal: "Amp BCLK (bit clock)", pin: "GPIO 16" },
-      { signal: "Amp DIN (audio data)", pin: "GPIO 17" },
-      { signal: "Amp SD (enable)", pin: "GPIO 18" },
-    ],
+    // Wiring: each part lists its pins and what they connect to.
+    // "GPIO 15" = a board pin; "amp:OUT+" = pin OUT+ on the part with id "amp".
+    circuit: {
+      parts: [
+        {
+          id: "amp",
+          label: "I2S amplifier",
+          note: "e.g. MAX98357A",
+          wires: [
+            { pin: "LRC", to: "GPIO 15" },
+            { pin: "BCLK", to: "GPIO 16" },
+            { pin: "DIN", to: "GPIO 17" },
+            { pin: "SD", to: "GPIO 18" },
+          ],
+        },
+        {
+          id: "speaker",
+          label: "Speaker",
+          note: "8 Ω, 2 W",
+          wires: [
+            { pin: "+", to: "amp:OUT+" },
+            { pin: "−", to: "amp:OUT−" },
+          ],
+        },
+      ],
+    },
     notes: [
       "Wi-Fi name and password go in secrets.h, which is kept out of git. Copy secrets.example.h to get started.",
     ],
@@ -92,23 +117,53 @@ window.PROJECTS = [
       "3 passive piezo buzzers",
       "SSD1306 128×64 I2C OLED",
     ],
-    pins: [
-      { signal: "Key C", pin: "GP4" },
-      { signal: "Key C♯", pin: "GP2" },
-      { signal: "Key D", pin: "GP5" },
-      { signal: "Key D♯", pin: "GP3" },
-      { signal: "Key E", pin: "GP13" },
-      { signal: "Key F", pin: "GP12" },
-      { signal: "Key F♯", pin: "GP6" },
-      { signal: "Key G", pin: "GP11" },
-      { signal: "Key G♯", pin: "GP7" },
-      { signal: "Key A", pin: "GP14" },
-      { signal: "Key A♯", pin: "GP8" },
-      { signal: "Key B", pin: "GP15" },
-      { signal: "Song button", pin: "GP16" },
-      { signal: "Buzzer 1 / 2 / 3", pin: "GP18 / GP19 / GP20" },
-      { signal: "OLED SDA / SCL", pin: "GP0 / GP1" },
-    ],
+    circuit: {
+      parts: [
+        {
+          id: "keys",
+          label: "12 key buttons",
+          note: "other leg to GND",
+          wires: [
+            { pin: "C", to: "GP4" },
+            { pin: "C♯", to: "GP2" },
+            { pin: "D", to: "GP5" },
+            { pin: "D♯", to: "GP3" },
+            { pin: "E", to: "GP13" },
+            { pin: "F", to: "GP12" },
+            { pin: "F♯", to: "GP6" },
+            { pin: "G", to: "GP11" },
+            { pin: "G♯", to: "GP7" },
+            { pin: "A", to: "GP14" },
+            { pin: "A♯", to: "GP8" },
+            { pin: "B", to: "GP15" },
+          ],
+        },
+        {
+          id: "song",
+          label: "Song button",
+          note: "other leg to GND",
+          wires: [{ pin: "SW", to: "GP16" }],
+        },
+        {
+          id: "buzzers",
+          label: "Buzzers",
+          wires: [
+            { pin: "1", to: "GP18" },
+            { pin: "2", to: "GP19" },
+            { pin: "3", to: "GP20" },
+          ],
+        },
+        {
+          id: "oled",
+          label: "OLED 128×64",
+          note: "SSD1306, I2C",
+          wires: [
+            { pin: "SDA", to: "GP0" },
+            { pin: "SCL", to: "GP1" },
+          ],
+        },
+      ],
+    },
     notes: [
       "Buttons connect their pin to GND; the Pico's internal pull-ups do the rest.",
     ],
@@ -120,11 +175,19 @@ window.PROJECTS = [
     repo: "https://github.com/gokevinsu/game2",
     mainFile: "game2.ino",
     board: "ESP32-S3",
-    boardGuess: true,
     language: "C++ · Arduino",
     updated: "Oct 2026",
+    photoAlt:
+      "Front of the console: a small OLED screen on a breadboard between two groups of push buttons arranged like game-controller D-pads",
+    morePhotos: [
+      {
+        file: "back.jpg",
+        alt: "Back of the console: an ESP32-S3 board plugged into a second breadboard, wired to the front",
+        caption: "The back: two breadboards stacked back to back, with the ESP32-S3 underneath and the screen and buttons on top.",
+      },
+    ],
     summary:
-      "A handheld with two five-way controls and an OLED. It plays Flappy Bird and plugs into a computer as a USB mouse.",
+      "A handheld with two button D-pads and an OLED. It plays Flappy Bird and plugs into a computer as a USB mouse.",
     description: [
       "An ESP32-S3 drives a menu on a 128×64 OLED. Flappy Bird is playable, with pause, retry and a high score that survives power-off. Dino and Tetris have menu slots waiting to be filled in.",
       "In Mouse mode the board's native USB makes it show up on a computer as a real mouse: the right-hand control moves the pointer, the left-hand one scrolls and clicks. Mouse and scroll speed are adjustable in Settings and saved to flash.",
@@ -137,18 +200,47 @@ window.PROJECTS = [
     ],
     parts: [
       "ESP32-S3 board (needs native USB for mouse mode)",
-      "Two 5-way controls (up / down / left / right / press)",
+      "10 push buttons: two D-pads (up / down / left / right) plus a select button for each side",
+      "Two half-size breadboards, stacked back to back",
       "SSD1306 128×64 I2C OLED",
     ],
-    pins: [
-      { signal: "Right: up / down", pin: "GPIO 12 / 10" },
-      { signal: "Right: left / right", pin: "GPIO 11 / 13" },
-      { signal: "Right: press", pin: "GPIO 9" },
-      { signal: "Left: up / down", pin: "GPIO 5 / 7" },
-      { signal: "Left: left / right", pin: "GPIO 4 / 6" },
-      { signal: "Left: press", pin: "GPIO 15" },
-      { signal: "OLED SDA / SCL", pin: "GPIO 16 / 17" },
-    ],
+    circuit: {
+      parts: [
+        {
+          id: "left",
+          label: "Left D-pad",
+          note: "other leg to GND",
+          wires: [
+            { pin: "Up", to: "GPIO 5" },
+            { pin: "Down", to: "GPIO 7" },
+            { pin: "Left", to: "GPIO 4" },
+            { pin: "Right", to: "GPIO 6" },
+            { pin: "Select", to: "GPIO 15" },
+          ],
+        },
+        {
+          id: "oled",
+          label: "OLED 128×64",
+          note: "SSD1306, I2C",
+          wires: [
+            { pin: "SDA", to: "GPIO 16" },
+            { pin: "SCL", to: "GPIO 17" },
+          ],
+        },
+        {
+          id: "right",
+          label: "Right D-pad",
+          note: "other leg to GND",
+          wires: [
+            { pin: "Up", to: "GPIO 12" },
+            { pin: "Down", to: "GPIO 10" },
+            { pin: "Left", to: "GPIO 11" },
+            { pin: "Right", to: "GPIO 13" },
+            { pin: "Select", to: "GPIO 9" },
+          ],
+        },
+      ],
+    },
     notes: [],
   },
 
@@ -186,19 +278,84 @@ window.PROJECTS = [
       "RGB LED, buzzer, push button",
       "Servo for the latch (currently disconnected)",
     ],
-    pins: [
-      { signal: "LCD RS / E", pin: "D9 / D8" },
-      { signal: "LCD D4–D7", pin: "D2, D3, D4, D5" },
-      { signal: "I2C SDA / SCL (MCP23017, DS3231)", pin: "A4 / A5" },
-      { signal: "Keypad rows", pin: "MCP GPA0–GPA3" },
-      { signal: "Keypad columns", pin: "MCP GPA4–GPA7" },
-      { signal: "Reed switch", pin: "MCP GPB7" },
-      { signal: "RGB LED R / G / B", pin: "A0 / A1 / A2" },
-      { signal: "Buzzer", pin: "D13" },
-      { signal: "Inside button", pin: "D7" },
-      { signal: "Joystick X (disconnected)", pin: "A3" },
-      { signal: "Servo (disconnected)", pin: "D8" },
-    ],
+    circuit: {
+      parts: [
+        {
+          id: "lcd",
+          label: "16×2 LCD",
+          wires: [
+            { pin: "RS", to: "D9" },
+            { pin: "E", to: "D8" },
+            { pin: "D4", to: "D2" },
+            { pin: "D5", to: "D3" },
+            { pin: "D6", to: "D4" },
+            { pin: "D7", to: "D5" },
+          ],
+        },
+        {
+          id: "servo",
+          label: "Servo",
+          note: "unplugged for now",
+          off: true,
+          wires: [{ pin: "Signal", to: "D8" }],
+        },
+        {
+          id: "mcp",
+          label: "MCP23017",
+          note: "I/O expander",
+          wires: [
+            { pin: "SDA", to: "A4 (SDA)" },
+            { pin: "SCL", to: "A5 (SCL)" },
+          ],
+        },
+        {
+          id: "rtc",
+          label: "DS3231 clock",
+          wires: [
+            { pin: "SDA", to: "A4 (SDA)" },
+            { pin: "SCL", to: "A5 (SCL)" },
+          ],
+        },
+        {
+          id: "keypad",
+          label: "4×4 keypad",
+          wires: [
+            { pin: "Row 1", to: "mcp:GPA0" },
+            { pin: "Row 2", to: "mcp:GPA1" },
+            { pin: "Row 3", to: "mcp:GPA2" },
+            { pin: "Row 4", to: "mcp:GPA3" },
+            { pin: "Col 1", to: "mcp:GPA4" },
+            { pin: "Col 2", to: "mcp:GPA5" },
+            { pin: "Col 3", to: "mcp:GPA6" },
+            { pin: "Col 4", to: "mcp:GPA7" },
+          ],
+        },
+        {
+          id: "reed",
+          label: "Reed switch",
+          note: "door sensor",
+          wires: [{ pin: "SW", to: "mcp:GPB7" }],
+        },
+        {
+          id: "led",
+          label: "RGB LED",
+          wires: [
+            { pin: "R", to: "A0" },
+            { pin: "G", to: "A1" },
+            { pin: "B", to: "A2" },
+          ],
+        },
+        {
+          id: "joystick",
+          label: "Joystick",
+          note: "unplugged for now",
+          off: true,
+          wires: [{ pin: "X", to: "A3" }],
+        },
+        { id: "buzzer", label: "Buzzer", wires: [{ pin: "+", to: "D13" }] },
+        { id: "inside", label: "Inside button", wires: [{ pin: "SW", to: "D7" }] },
+      ],
+    },
     notes: [
       "The servo and joystick are unplugged for now because their pins overlap with the LCD. Flags at the top of the sketch turn them back on.",
     ],
