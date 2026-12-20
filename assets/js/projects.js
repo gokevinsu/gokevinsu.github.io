@@ -176,10 +176,15 @@ window.PROJECTS = [
     mainFile: "game2.ino",
     board: "ESP32-S3",
     language: "C++ · Arduino",
-    updated: "Oct 2026",
+    updated: "Dec 2026",
     photoAlt:
       "Front of the console: a small OLED screen on a breadboard between two groups of push buttons arranged like game-controller D-pads",
     morePhotos: [
+      {
+        file: "2048.jpg",
+        alt: "Hands holding the console while playing 2048: a 4×4 grid of numbered tiles on the OLED, with S:128 and B:256 above it",
+        caption: "Playing 2048. S is the biggest tile on the board; B is the biggest you've ever reached.",
+      },
       {
         file: "back.jpg",
         alt: "Back of the console: an ESP32-S3 board plugged into a second breadboard, wired to the front",
@@ -187,16 +192,22 @@ window.PROJECTS = [
       },
     ],
     summary:
-      "A handheld with two button D-pads and an OLED. It plays Flappy Bird and plugs into a computer as a USB mouse.",
+      "A handheld with two button D-pads and an OLED. It plays four games, including a two-player shooter, and plugs into a computer as a USB mouse.",
     description: [
-      "An ESP32-S3 drives a menu on a 128×64 OLED. Flappy Bird is playable, with pause, retry and a high score that survives power-off. Dino and Tetris have menu slots waiting to be filled in.",
-      "In Mouse mode the board's native USB makes it show up on a computer as a real mouse: the right-hand control moves the pointer, the left-hand one scrolls and clicks. Mouse and scroll speed are adjustable in Settings and saved to flash.",
+      "An ESP32-S3 drives a menu on a 128×64 OLED with four games: Dino, 2048, Flappy Bird and Duel. High scores are saved to flash, so they survive power-off.",
+      "In Dino you jump over cacti and duck under flying pterodactyls while the game speeds up. 2048 saves as you play and picks up where you left off; from its own menu you can keep up to eight saved games and switch between them. Flappy Bird speeds up once you're past 20 pipes.",
+      "Duel is for two players, one on each D-pad. Hold your select button to charge a shot: the longer you hold, the bigger, faster and stronger it gets. The first player to take 10 hits loses.",
+      "In Mouse mode the board's native USB makes it show up on a computer as a real mouse: the right-hand control moves the pointer, the left-hand one scrolls and clicks. Mouse speed, scroll speed and optional pointer acceleration are set in Settings and saved to flash.",
     ],
     features: [
-      "Flappy Bird with a saved high score",
+      "Dino: jump cacti, duck pterodactyls, gets faster as you go",
+      "2048 with autosave and up to 8 saved games",
+      "Flappy Bird, faster after 20 pipes",
+      "Duel: two-player shooter with charged shots",
+      "High scores for Dino, 2048 and Flappy Bird kept across restarts",
       "USB mouse: move, scroll, left click and right click",
-      "Adjustable mouse and scroll sensitivity, remembered across restarts",
-      "Dino and Tetris: in progress",
+      "Adjustable mouse and scroll speed, plus optional pointer acceleration",
+      "Flip setting turns the screen and buttons around, so it works held either way up",
     ],
     parts: [
       "ESP32-S3 board (needs native USB for mouse mode)",
