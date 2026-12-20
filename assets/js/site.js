@@ -42,6 +42,8 @@
       '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>',
     external:
       '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/></svg>',
+    table:
+      '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9.5 9.5V20"/></svg>',
   };
   const icon = (name, cls) => h("span", { class: "icon " + (cls || ""), html: icons[name] });
 
@@ -368,7 +370,7 @@
       class: "wd",
       viewBox: `0 0 ${width} ${height}`,
       role: "img",
-      "aria-label": `Wiring diagram: ${p.board} connected to ${[...nodes.values()].filter((n) => !n.isBoard).map((n) => n.label).join(", ")}. The pin table below lists every connection.`,
+      "aria-label": `Wiring diagram: ${p.board} connected to ${[...nodes.values()].filter((n) => !n.isBoard).map((n) => n.label).join(", ")}. The Pin table view lists every connection.`,
       // never shrink below readable size (scrolls instead), never blow up small diagrams
       style: `min-width:${Math.min(width, 600)}px;max-width:${Math.round(width * 1.15)}px`,
     });
@@ -447,17 +449,7 @@
       svg.append(g);
     }
 
-    return h(
-      "figure",
-      { class: "circuit" },
-      h("div", { class: "circuit__scroll" }, svg),
-      h(
-        "figcaption",
-        { class: "circuit__caption" },
-        "Drawn from the pin numbers in the code. Power and ground wires aren't shown. Point at a part to highlight its wires.",
-        h("span", { class: "circuit__swipe" }, " Swipe sideways to see all of it.")
-      )
-    );
+    return svg;
   }
 
   function pinTable(p) {
@@ -469,26 +461,106 @@
       return m && nodes.has(m[1]) ? `${nodes.get(m[1]).label} ${m[2]}` : `${p.board} ${to}`;
     };
     return h(
-      "div",
-      { class: "panel" },
-      h("h3", { class: "panel__title" }, "Pin connections"),
-      h(
-        "table",
-        { class: "pins" },
-        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Part pin"), h("th", { scope: "col" }, "Connects to"))),
-        p.circuit.parts.map((part) =>
+      "table",
+      { class: "pins" },
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Part pin"), h("th", { scope: "col" }, "Connects to"))),
+      p.circuit.parts.map((part) =>
+        h(
+          "tbody",
+          { class: part.off ? "is-off" : null },
           h(
-            "tbody",
-            { class: part.off ? "is-off" : null },
-            h(
-              "tr",
-              { class: "pins__group" },
-              h("th", { scope: "colgroup", colspan: 2 }, part.label, part.off ? h("span", { class: "pins__tag" }, "unplugged") : null)
-            ),
-            (part.wires || []).map((w) => h("tr", {}, h("td", {}, w.pin), h("td", { class: "mono" }, describe(w.to))))
-          )
+            "tr",
+            { class: "pins__group" },
+            h("th", { scope: "colgroup", colspan: 2 }, part.label, part.off ? h("span", { class: "pins__tag" }, "unplugged") : null)
+          ),
+          (part.wires || []).map((w) => h("tr", {}, h("td", {}, w.pin), h("td", { class: "mono" }, describe(w.to))))
         )
       )
+    );
+  }
+
+  // One card, two views of the same circuit: the drawn diagram or the pin table.
+  // The reader's choice is remembered across projects.
+  const VIEW_KEY = "wiringView";
+  function wiringViews(p) {
+    const svg = circuitDiagram(p);
+    if (!svg) return null;
+    const count = p.circuit.parts.reduce((n, part) => n + (part.wires || []).length, 0);
+    const views = [
+      {
+        id: "diagram",
+        label: "Diagram",
+        icon: "wiring",
+        body: h("div", { class: "circuit__scroll" }, svg),
+        caption: [
+          "Drawn from the pin numbers in the code. Power and ground wires aren't shown. Point at a part to highlight its wires.",
+          h("span", { class: "circuit__swipe" }, " Swipe sideways to see all of it."),
+        ],
+      },
+      {
+        id: "table",
+        label: "Pin table",
+        icon: "table",
+        body: h("div", { class: "circuit__table" }, pinTable(p)),
+        caption: ["Every connection, listed by part. Power and ground wires aren't shown."],
+      },
+    ];
+
+    let saved = null;
+    try { saved = localStorage.getItem(VIEW_KEY); } catch (e) { /* storage blocked */ }
+    let current = views.some((v) => v.id === saved) ? saved : views[0].id;
+
+    const tabs = views.map((v) =>
+      h(
+        "button",
+        { type: "button", role: "tab", class: "seg__btn", id: `wv-tab-${v.id}`, "aria-controls": `wv-panel-${v.id}` },
+        icon(v.icon, "icon--sm"),
+        v.label
+      )
+    );
+    const panels = views.map((v) =>
+      h(
+        "div",
+        { role: "tabpanel", class: "circuit__view", id: `wv-panel-${v.id}`, "aria-labelledby": `wv-tab-${v.id}` },
+        v.body,
+        h("p", { class: "circuit__caption" }, v.caption)
+      )
+    );
+
+    const select = (id, focus) => {
+      current = id;
+      views.forEach((v, i) => {
+        const on = v.id === id;
+        tabs[i].setAttribute("aria-selected", on ? "true" : "false");
+        tabs[i].tabIndex = on ? 0 : -1;
+        panels[i].hidden = !on;
+        if (on && focus) tabs[i].focus();
+      });
+      try { localStorage.setItem(VIEW_KEY, id); } catch (e) { /* storage blocked */ }
+    };
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(views[i].id));
+      tab.addEventListener("keydown", (e) => {
+        const last = views.length - 1;
+        const to = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        select(views[to].id, true);
+      });
+    });
+    select(current);
+
+    return h(
+      "div",
+      { class: "circuit" },
+      h(
+        "div",
+        { class: "circuit__bar" },
+        h("div", { class: "seg", role: "tablist", "aria-label": "Wiring view" }, tabs),
+        h("span", { class: "circuit__count mono" }, `${count} connections`)
+      ),
+      panels
     );
   }
 
@@ -589,9 +661,9 @@
         section(
           "Wiring",
           "wiring",
-          circuitDiagram(p),
+          wiringViews(p),
           mediaSlot(p, "wiring", { className: "wiring-diagram", zoomable: true, hideIfMissing: !!p.circuit }),
-          h("div", { class: "panels" }, pinTable(p), partsList(p))
+          partsList(p)
         ),
 
         section(
