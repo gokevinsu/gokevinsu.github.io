@@ -614,6 +614,205 @@
     );
   }
 
+  // --- interactive piano simulator (3-buzzer polyphony) ----------------------
+  function pianoSimulator() {
+    const MAX_VOICES = 3;
+    const keys = [
+      { note: "C",  label: "C4",  freq: 261.63, key: "~", code: "Backquote", black: false },
+      { note: "C♯", label: "C♯4", freq: 277.18, key: "1", code: "Digit1",    black: true,  after: 0 },
+      { note: "D",  label: "D4",  freq: 293.66, key: "2", code: "Digit2",    black: false },
+      { note: "D♯", label: "D♯4", freq: 311.13, key: "3", code: "Digit3",    black: true,  after: 1 },
+      { note: "E",  label: "E4",  freq: 329.63, key: "4", code: "Digit4",    black: false },
+      { note: "F",  label: "F4",  freq: 349.23, key: "5", code: "Digit5",    black: false },
+      { note: "F♯", label: "F♯4", freq: 369.99, key: "6", code: "Digit6",    black: true,  after: 3 },
+      { note: "G",  label: "G4",  freq: 392.00, key: "7", code: "Digit7",    black: false },
+      { note: "G♯", label: "G♯4", freq: 415.30, key: "8", code: "Digit8",    black: true,  after: 4 },
+      { note: "A",  label: "A4",  freq: 440.00, key: "9", code: "Digit9",    black: false },
+      { note: "A♯", label: "A♯4", freq: 466.16, key: "0", code: "Digit0",    black: true,  after: 5 },
+      { note: "B",  label: "B4",  freq: 493.88, key: "-", code: "Minus",     black: false },
+    ];
+    const byCode = new Map(keys.map((k) => [k.code, k]));
+    const whiteCount = keys.filter((k) => !k.black).length;
+
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    const slots = Array(MAX_VOICES).fill(null); // each slot: { code, label, stop() } or null
+    const activeByCode = new Map(); // code -> { slot, el }
+    const keyEls = new Map();
+    const buzzerEls = [];
+    const statusEl = h("p", { class: "piano-sim__status", "aria-live": "polite" }, "Press ~ 1 2 3 4 5 6 7 8 9 0 - or click keys.");
+    let ignoredTimer = null;
+
+    function updateReadout(message) {
+      let activeCount = 0;
+      for (let i = 0; i < MAX_VOICES; i++) {
+        const entry = slots[i];
+        const el = buzzerEls[i];
+        el.classList.toggle("is-on", !!entry);
+        el.querySelector(".buzzer-pill__note").textContent = entry ? entry.label : "—";
+        if (entry) activeCount++;
+      }
+      if (message) {
+        statusEl.textContent = message;
+        statusEl.classList.add("is-warn");
+        clearTimeout(ignoredTimer);
+        ignoredTimer = setTimeout(() => {
+          statusEl.classList.remove("is-warn");
+          updateReadout();
+        }, 1200);
+      } else if (!statusEl.classList.contains("is-warn")) {
+        statusEl.textContent = activeCount
+          ? `${activeCount} / ${MAX_VOICES} buzzers active`
+          : "Press ~ 1 2 3 4 5 6 7 8 9 0 - or click keys.";
+      }
+    }
+
+    function startVoice(k) {
+      const ctx = getAudioCtx();
+      if (!ctx) return () => {};
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(k.freq, now);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2400, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.08, now + 0.008);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+
+      let stopped = false;
+      return () => {
+        if (stopped) return;
+        stopped = true;
+        const t = ctx.currentTime;
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.02);
+        osc.stop(t + 0.03);
+      };
+    }
+
+    function pressKey(k) {
+      if (!k || activeByCode.has(k.code)) return;
+      const slotIdx = slots.indexOf(null);
+      const el = keyEls.get(k.code);
+      if (slotIdx === -1) {
+        if (el) {
+          el.classList.add("is-ignored");
+          setTimeout(() => el.classList.remove("is-ignored"), 220);
+        }
+        updateReadout(`All ${MAX_VOICES} buzzers busy — ${k.label} ignored`);
+        return;
+      }
+      const stop = startVoice(k);
+      slots[slotIdx] = { code: k.code, label: k.label, stop };
+      activeByCode.set(k.code, slotIdx);
+      if (el) el.classList.add("is-active");
+      updateReadout();
+    }
+
+    function releaseKey(k) {
+      if (!k || !activeByCode.has(k.code)) return;
+      const slotIdx = activeByCode.get(k.code);
+      activeByCode.delete(k.code);
+      const entry = slots[slotIdx];
+      slots[slotIdx] = null;
+      if (entry) entry.stop();
+      const el = keyEls.get(k.code);
+      if (el) el.classList.remove("is-active");
+      updateReadout();
+    }
+
+    function releaseAll() {
+      for (const k of keys) releaseKey(k);
+    }
+
+    const keyboard = h("div", { class: "piano-keys", role: "group", "aria-label": "Piano keyboard" });
+    const whites = h("div", { class: "piano-keys__whites" });
+    keyboard.append(whites);
+
+    for (const k of keys) {
+      const btn = h(
+        "button",
+        {
+          type: "button",
+          class: `piano-key ${k.black ? "piano-key--black" : "piano-key--white"}`,
+          "aria-label": `${k.label} (key ${k.key})`,
+          style: k.black ? `left:${((k.after + 1) / whiteCount) * 100}%` : null,
+        },
+        h("span", { class: "piano-key__note" }, k.note),
+        h("span", { class: "piano-key__bind mono" }, k.key)
+      );
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        e.preventDefault();
+        btn.setPointerCapture?.(e.pointerId);
+        pressKey(k);
+      });
+      const end = () => releaseKey(k);
+      btn.addEventListener("pointerup", end);
+      btn.addEventListener("pointercancel", end);
+      btn.addEventListener("lostpointercapture", end);
+      keyEls.set(k.code, btn);
+      if (k.black) keyboard.append(btn);
+      else whites.append(btn);
+    }
+
+    for (let i = 0; i < MAX_VOICES; i++) {
+      const pill = h(
+        "span",
+        { class: "buzzer-pill mono" },
+        h("span", { class: "buzzer-pill__dot", "aria-hidden": "true" }),
+        `Buzzer ${i + 1}: `,
+        h("strong", { class: "buzzer-pill__note" }, "—")
+      );
+      buzzerEls.push(pill);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const k = byCode.get(e.code);
+      if (!k) return;
+      e.preventDefault();
+      pressKey(k);
+    });
+    window.addEventListener("keyup", (e) => {
+      const k = byCode.get(e.code);
+      if (k) releaseKey(k);
+    });
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) releaseAll();
+    });
+
+    return h(
+      "div",
+      { class: "piano-sim" },
+      h(
+        "div",
+        { class: "piano-sim__bar" },
+        h("div", { class: "piano-sim__buzzers", "aria-label": "Active buzzers" }, buzzerEls),
+        statusEl
+      ),
+      keyboard
+    );
+  }
+
   function renderProject(slug) {
     const p = projects.find((x) => x.slug === slug);
     const app = document.getElementById("app");
@@ -657,6 +856,20 @@
           h("div", { class: "prose" }, (p.description || []).map((para) => h("p", {}, para))),
           p.features && p.features.length ? h("ul", { class: "features" }, p.features.map((f) => h("li", {}, f))) : null
         ),
+
+        p.pianoSim ? section("Try it", "try-it", pianoSimulator()) : null,
+        p.speakerSim ? section(
+          "Try the web page",
+          "try-it",
+          h("p", { class: "speaker-sim__note" }, "This preview uses the latest local firmware's web page with a simulated device. Add a simulated speaker and interact with the preview to enable browser audio. Alarms and timers play through this device while the preview is open; browser audio and background restrictions may affect playback. WAV files, alarms, timers and speakers last until the preview reloads and are never sent to real speakers."),
+          h("a", { href: `${root}/projects/speakerAlarm/simulation.html`, target: "_blank", rel: "noopener" }, "Open preview in a new tab"),
+          h("iframe", {
+            class: "speaker-sim__frame",
+            src: `${root}/projects/speakerAlarm/simulation.html`,
+            title: "Speaker Alarm web page simulation",
+            loading: "lazy",
+          })
+        ) : null,
 
         section(
           "Wiring",

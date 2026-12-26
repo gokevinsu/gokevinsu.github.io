@@ -15,6 +15,14 @@ assets/js/site.js           turns projects.js into pages
 assets/css/site.css         styles
 ```
 
+The Speaker Alarm preview uses a snapshot of the `PAGE` HTML from the local
+firmware sketch in `projects/speakerAlarm/simulation.html`. When the firmware
+page changes, replace that snapshot and keep the `simulation.js` script tag in
+its head. `simulation.js` provides an in-memory stand-in for the device API.
+WAV uploads stay in browser memory and are lost on reload. Add a simulated
+speaker and interact with the preview to enable audio playback; the browser may
+restrict audio or timers in background tabs. No real speakers are contacted.
+
 ## Add a photo
 
 Drop the file into the project's folder as `photo.jpg` (or `.jpeg`, `.png`, `.webp`).

@@ -1,0 +1,1079 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="simulation.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8">
+  <title>Speaker Alarm</title>
+  <style>
+    :root { color-scheme: light; --bg:#f4f5f7; --card:#fff; --text:#20242a; --muted:#606975; --line:#d5dae0; --accent:#1769d2; --control-accent:#198754; }
+    :root[data-theme="dark"] { color-scheme: dark; --bg:#171a1f; --card:#232831; --text:#edf0f4; --muted:#b0b8c2; --line:#414955; --accent:#78aaff; --control-accent:#45c878; }
+    * { box-sizing:border-box; }
+    body { font:16px system-ui,sans-serif; max-width:42rem; margin:2rem auto; padding:0 1rem; background:var(--bg); color:var(--text); }
+    header { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+    h1 { margin:0; font-size:1.7rem; }
+    button,input,select { font:inherit; }
+    button { padding:.65rem .9rem; border:1px solid var(--line); border-radius:.55rem; background:var(--card); color:var(--text); cursor:pointer; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    button:disabled { opacity:.6; cursor:wait; }
+    .actions { display:flex; align-items:center; gap:.9rem; }
+    .theme-control { display:flex; align-items:center; gap:.5rem; }
+    #clockStatus,.muted { color:var(--muted); }
+    #alarmList,#timerList { display:grid; grid-template-columns:1fr; gap:.75rem; }
+    .section-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin:1.5rem 0 .75rem; }
+    .section-heading h2 { margin:0; font-size:1.25rem; }
+    .alarm,.timer { background:var(--card); border:1px solid var(--line); border-radius:.7rem; overflow:hidden; }
+    .alarm summary,.timer summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem; cursor:pointer; list-style:none; }
+    .timer-summary-actions { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; justify-content:flex-end; }
+    .timer-summary-actions button { padding:.45rem .55rem; font-size:.85rem; }
+    .alarm summary::-webkit-details-marker,.timer summary::-webkit-details-marker { display:none; }
+    .alarm summary::after,.timer summary::after { content:""; width:.55rem; height:.55rem; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(45deg); transition:transform .15s; flex:none; margin-right:.25rem; }
+    .alarm[open] summary::after,.timer[open] summary::after { transform:rotate(225deg); }
+    .alarm-summary-main,.timer-summary-main { display:grid; gap:.2rem; }
+    .alarm h2,.timer h2 { margin:0; font-size:1.1rem; }
+    .alarm-time,.timer-time { font-size:1.6rem; font-variant-numeric:tabular-nums; }
+    .alarm-info,.timer-info { color:var(--muted); font-size:.9rem; }
+    dialog { width:min(30rem,calc(100% - 2rem)); border:1px solid var(--line); border-radius:.8rem; background:var(--card); color:var(--text); }
+    dialog::backdrop { background:#0008; }
+    form { display:grid; gap:1rem; }
+    form h2 { margin:0; }
+    form > label { display:grid; gap:.35rem; }
+    input[type=text],input[type=time],select { padding:.55rem; border:1px solid var(--line); border-radius:.4rem; background:var(--bg); color:var(--text); }
+    #alarmDialog details { border:1px solid var(--line); border-radius:.4rem; padding:.55rem; }
+    summary { cursor:pointer; }
+    .day-options { display:grid; grid-template-columns:repeat(2,1fr); gap:.65rem; padding-top:.7rem; }
+    .day-toggle { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+    .toggle-switch { position:relative; display:inline-block; width:2.6rem; height:1.45rem; flex:none; vertical-align:middle; }
+    .toggle-switch input { position:absolute; width:1px; height:1px; opacity:0; }
+    .switch-track { position:absolute; inset:0; border-radius:999px; background:var(--line); cursor:pointer; transition:background .15s; }
+    .switch-track::before { content:""; position:absolute; width:1.05rem; height:1.05rem; left:.2rem; top:.2rem; border-radius:50%; background:#fff; transition:transform .15s; }
+    .toggle-switch input:checked + .switch-track { background:var(--control-accent); }
+    .toggle-switch input:checked + .switch-track::before { transform:translateX(1.15rem); }
+    .toggle-switch input:focus-visible + .switch-track { outline:2px solid var(--control-accent); outline-offset:2px; }
+    .alarm-editor,.timer-editor { display:grid; gap:1rem; padding:1rem; border-top:1px solid var(--line); }
+    .alarm-editor > label,.timer-editor > label { display:grid; gap:.35rem; }
+    .volume-line { display:flex; align-items:center; gap:.7rem; }
+    .volume-line input { flex:1; accent-color:var(--control-accent); }
+    .timer-duration-fields { display:grid; grid-template-columns:repeat(3,1fr); gap:.6rem; }
+    .timer-duration-fields label { display:grid; gap:.25rem; color:var(--muted); font-size:.85rem; }
+    .timer-duration-fields input { width:100%; padding:.55rem; border:1px solid var(--line); border-radius:.4rem; background:var(--bg); color:var(--text); }
+    .speaker-picker,.speaker-list { display:grid; gap:.5rem; }
+    .speaker-picker label,.speaker-item { display:flex; align-items:center; justify-content:space-between; gap:.7rem; }
+    .speaker-item { padding:.7rem; border:1px solid var(--line); border-radius:.5rem; background:var(--card); }
+    .speaker-item > span:last-child { display:flex; gap:.35rem; flex-wrap:wrap; justify-content:flex-end; }
+    .speaker-item small { color:var(--muted); }
+    .audio-controls { display:grid; justify-items:start; gap:.4rem; }
+    .wav-picker { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
+    .wav-picker input[type=file] { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    .wav-picker input[type=file]:focus-visible + button { outline:2px solid var(--accent); outline-offset:2px; }
+    .wav-file-name { color:var(--muted); font-size:.9rem; }
+    .form-actions { display:flex; justify-content:flex-end; gap:.5rem; }
+    #formError { color:#c22; margin:0; }
+    .edit-error { color:#c22; margin:0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Speaker Alarm</h1>
+    <div class="actions">
+      <label class="theme-control" for="darkMode">Dark mode
+        <span class="toggle-switch">
+          <input id="darkMode" type="checkbox" role="switch">
+          <span class="switch-track"></span>
+        </span>
+      </label>
+      <button id="testSpeaker" type="button">Test all speakers</button>
+      <button id="addAlarm" class="primary" type="button">Add alarm</button>
+    </div>
+  </header>
+  <p id="clockStatus" role="status">Checking clock...</p>
+  <section id="alarmList" aria-live="polite"></section>
+  <div class="section-heading">
+    <h2>Timers</h2>
+    <button id="addTimer" class="primary" type="button">Add timer</button>
+  </div>
+  <section id="timerList" aria-live="polite"></section>
+  <div class="section-heading">
+    <h2>Speakers</h2>
+    <button id="addSpeaker" type="button">Add speaker</button>
+  </div>
+  <p class="muted">Add each audio ESP32 by its Wi-Fi IP address. Reserve its address in your router so it stays the same.</p>
+  <section id="speakerList" class="speaker-list" aria-live="polite"></section>
+  <dialog id="speakerDialog">
+    <form id="speakerForm">
+      <h2>Add speaker</h2>
+      <label>Name <input name="name" type="text" maxlength="23" required></label>
+      <label>IP address <input name="ip" type="text" inputmode="decimal" placeholder="192.168.1.42" required></label>
+      <p id="speakerFormError" class="edit-error" role="alert"></p>
+      <div class="form-actions">
+        <button id="cancelSpeaker" type="button">Cancel</button>
+        <button class="primary" type="submit">Add speaker</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="alarmDialog">
+    <form id="alarmForm">
+      <h2>Add alarm</h2>
+      <label>Name <input name="name" type="text" maxlength="31" required></label>
+      <label>Time <input name="time" type="time" step="1" required></label>
+      <label>Volume <span><input name="volume" type="range" min="1" max="100" value="70"> <output id="volumeValue">70%</output></span></label>
+      <label>Play on <span id="alarmSpeakerPicker"></span></label>
+      <details>
+        <summary>Select day(s)</summary>
+        <div class="day-options">
+          <label class="day-toggle"><span>Sunday</span><span class="toggle-switch"><input name="day" type="checkbox" value="0" role="switch"><span class="switch-track"></span></span></label>
+          <label class="day-toggle"><span>Monday</span><span class="toggle-switch"><input name="day" type="checkbox" value="1" role="switch"><span class="switch-track"></span></span></label>
+          <label class="day-toggle"><span>Tuesday</span><span class="toggle-switch"><input name="day" type="checkbox" value="2" role="switch"><span class="switch-track"></span></span></label>
+          <label class="day-toggle"><span>Wednesday</span><span class="toggle-switch"><input name="day" type="checkbox" value="3" role="switch"><span class="switch-track"></span></span></label>
+          <label class="day-toggle"><span>Thursday</span><span class="toggle-switch"><input name="day" type="checkbox" value="4" role="switch"><span class="switch-track"></span></span></label>
+          <label class="day-toggle"><span>Friday</span><span class="toggle-switch"><input name="day" type="checkbox" value="5" role="switch"><span class="switch-track"></span></span></label>
+          <label class="day-toggle"><span>Saturday</span><span class="toggle-switch"><input name="day" type="checkbox" value="6" role="switch"><span class="switch-track"></span></span></label>
+        </div>
+      </details>
+      <p id="formError" role="alert"></p>
+      <div class="form-actions">
+        <button id="cancelAlarm" type="button">Cancel</button>
+        <button class="primary" type="submit">Save alarm</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="timerDialog">
+    <form id="timerForm">
+      <h2>Add timer</h2>
+      <label>Name <input name="name" type="text" maxlength="31" required></label>
+      <div>Duration
+        <div class="timer-duration-fields">
+          <label><span>Hours</span><input name="hours" type="number" min="0" max="24" value="0" required></label>
+          <label><span>Minutes</span><input name="minutes" type="number" min="0" max="59" value="5" required></label>
+          <label><span>Seconds</span><input name="seconds" type="number" min="0" max="59" value="0" required></label>
+        </div>
+      </div>
+      <label>Volume <span><input name="volume" type="range" min="1" max="100" value="70"> <output id="timerVolumeValue">70%</output></span></label>
+      <label>Play on <span id="timerSpeakerPicker"></span></label>
+      <p id="timerFormError" role="alert"></p>
+      <div class="form-actions">
+        <button id="cancelTimer" type="button">Cancel</button>
+        <button class="primary" type="submit">Save timer</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const root = document.documentElement;
+    const list = document.getElementById('alarmList');
+    const dialog = document.getElementById('alarmDialog');
+    const form = document.getElementById('alarmForm');
+    const timerList = document.getElementById('timerList');
+    const speakerList = document.getElementById('speakerList');
+    const speakerDialog = document.getElementById('speakerDialog');
+    const speakerForm = document.getElementById('speakerForm');
+    const timerDialog = document.getElementById('timerDialog');
+    const timerForm = document.getElementById('timerForm');
+    const clockStatus = document.getElementById('clockStatus');
+    const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const themeSwitch = document.getElementById('darkMode');
+    const testSpeakerButton = document.getElementById('testSpeaker');
+    let openAlarmId = null;
+    let openTimerId = null;
+    let speakers = [];
+    const completedTimerPrompts = new Set();
+    const checkingTimerCompletion = new Set();
+
+    function setTheme(dark) {
+      root.dataset.theme = dark ? 'dark' : 'light';
+      themeSwitch.checked = dark;
+      localStorage.setItem('darkMode', dark ? '1' : '0');
+    }
+    setTheme(localStorage.getItem('darkMode') === '1');
+    themeSwitch.addEventListener('change', () => setTheme(themeSwitch.checked));
+    testSpeakerButton.addEventListener('click', async () => {
+      testSpeakerButton.disabled = true;
+      clockStatus.textContent = 'Playing speaker test tone...';
+      try {
+        const response = await fetch('/api/test-speaker', { method: 'POST' });
+        if (!response.ok) throw new Error(await response.text());
+        clockStatus.textContent = await response.text();
+      } catch (error) {
+        clockStatus.textContent = 'Speaker test failed: ' + error.message;
+      } finally {
+        testSpeakerButton.disabled = false;
+      }
+    });
+    document.getElementById('addAlarm').addEventListener('click', () => {
+      form.reset();
+      document.getElementById('volumeValue').textContent = '70%';
+      document.getElementById('formError').textContent = '';
+      setSpeakerPicker(document.getElementById('alarmSpeakerPicker'), 4294967295);
+      dialog.showModal();
+    });
+    document.getElementById('cancelAlarm').addEventListener('click', () => dialog.close());
+    form.elements.volume.addEventListener('input', event => {
+      document.getElementById('volumeValue').textContent = event.target.value + '%';
+    });
+    document.getElementById('addTimer').addEventListener('click', () => {
+      timerForm.reset();
+      timerForm.elements.hours.value = '0';
+      timerForm.elements.minutes.value = '5';
+      timerForm.elements.seconds.value = '0';
+      document.getElementById('timerVolumeValue').textContent = '70%';
+      document.getElementById('timerFormError').textContent = '';
+      setSpeakerPicker(document.getElementById('timerSpeakerPicker'), 4294967295);
+      timerDialog.showModal();
+    });
+    document.getElementById('cancelTimer').addEventListener('click', () => timerDialog.close());
+    document.getElementById('addSpeaker').addEventListener('click', () => {
+      speakerForm.reset();
+      document.getElementById('speakerFormError').textContent = '';
+      speakerDialog.showModal();
+    });
+    document.getElementById('cancelSpeaker').addEventListener('click', () => speakerDialog.close());
+    timerForm.elements.volume.addEventListener('input', event => {
+      document.getElementById('timerVolumeValue').textContent = event.target.value + '%';
+    });
+
+    function makeDayToggle(day, checked) {
+      const label = document.createElement('label');
+      label.className = 'day-toggle';
+      const title = document.createElement('span');
+      title.textContent = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][day];
+      const toggle = document.createElement('span');
+      toggle.className = 'toggle-switch';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'day';
+      input.value = String(day);
+      input.checked = checked;
+      input.setAttribute('role', 'switch');
+      const track = document.createElement('span');
+      track.className = 'switch-track';
+      toggle.append(input, track);
+      label.append(title, toggle);
+      return label;
+    }
+
+    function addField(formElement, title, control) {
+      const label = document.createElement('label');
+      label.append(document.createTextNode(title), control);
+      formElement.appendChild(label);
+    }
+
+    function setSpeakerPicker(target, mask) {
+      target.replaceChildren();
+      const picker = document.createElement('span');
+      picker.className = 'speaker-picker';
+      const allLabel = document.createElement('label');
+      const all = document.createElement('input');
+      all.type = 'checkbox';
+      all.name = 'speakerAll';
+      all.checked = mask === 4294967295;
+      allLabel.append(document.createTextNode('All speakers'), all);
+      picker.appendChild(allLabel);
+      const choices = [];
+      speakers.forEach(speaker => {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.name = 'speaker';
+        input.value = String(speaker.id);
+        input.checked = all.checked || (mask & (1 << (speaker.id - 1))) !== 0;
+        label.append(document.createTextNode(speaker.name + ' (' + speaker.ip + ')'), input);
+        picker.appendChild(label);
+        choices.push(input);
+      });
+      if (!speakers.length) {
+        const empty = document.createElement('span');
+        empty.className = 'muted';
+        empty.textContent = 'No speakers added yet.';
+        picker.appendChild(empty);
+      }
+      const updateChoices = () => choices.forEach(input => {
+        input.disabled = all.checked;
+        if (all.checked) input.checked = true;
+      });
+      all.addEventListener('change', () => {
+        if (!all.checked) choices.forEach(input => { input.checked = false; });
+        updateChoices();
+      });
+      updateChoices();
+      target.appendChild(picker);
+    }
+
+    function readSpeakerMask(formElement) {
+      if (formElement.querySelector('input[name="speakerAll"]:checked')) {
+        return 4294967295;
+      }
+      return Array.from(formElement.querySelectorAll('input[name="speaker"]:checked'))
+        .reduce((mask, input) => mask | (1 << (Number(input.value) - 1)), 0) >>> 0;
+    }
+
+    function appendSpeakerSelection(formElement, payload) {
+      if (readSpeakerMask(formElement) === 4294967295) {
+        payload.set('speakerAll', '1');
+      } else {
+        formElement.querySelectorAll('input[name="speaker"]:checked')
+          .forEach(input => payload.append('speaker', input.value));
+      }
+    }
+
+    function describeSpeakers(mask) {
+      if (mask === 4294967295) return 'All speakers';
+      const selected = speakers.filter(speaker =>
+        (mask & (1 << (speaker.id - 1))) !== 0
+      ).map(speaker => speaker.name);
+      return selected.length ? selected.join(', ') : 'No speakers';
+    }
+
+    async function loadSpeakers() {
+      const response = await fetch('/api/speakers');
+      if (!response.ok) throw new Error(await response.text());
+      const data = await response.json();
+      speakers = data.speakers;
+      speakerList.replaceChildren();
+      if (!speakers.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'No speakers configured.';
+        speakerList.appendChild(empty);
+        return;
+      }
+      speakers.forEach(speaker => {
+        const item = document.createElement('div');
+        item.className = 'speaker-item';
+        const details = document.createElement('span');
+        const name = document.createElement('strong');
+        name.textContent = speaker.name;
+        const address = document.createElement('small');
+        address.textContent = ' ' + speaker.ip;
+        details.append(name, document.createElement('br'), address);
+        const actions = document.createElement('span');
+        const test = document.createElement('button');
+        test.type = 'button';
+        test.textContent = 'Test';
+        test.addEventListener('click', async () => {
+          test.disabled = true;
+          try {
+            const result = await fetch('/api/speakers/test?id=' + speaker.id, { method: 'POST' });
+            if (!result.ok) throw new Error(await result.text());
+            clockStatus.textContent = speaker.name + ': ' + await result.text();
+          } catch (error) {
+            clockStatus.textContent = speaker.name + ' test failed: ' + error.message;
+          } finally {
+            test.disabled = false;
+          }
+        });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Remove';
+        remove.addEventListener('click', async () => {
+          if (!window.confirm('Remove speaker "' + speaker.name + '"?')) return;
+          try {
+            const result = await fetch('/api/speakers?id=' + speaker.id, { method: 'DELETE' });
+            if (!result.ok) throw new Error(await result.text());
+            await loadSpeakers();
+            await Promise.all([loadAlarms(), loadTimers()]);
+          } catch (error) {
+            clockStatus.textContent = 'Could not remove speaker: ' + error.message;
+          }
+        });
+        actions.append(test, remove);
+        item.append(details, actions);
+        speakerList.appendChild(item);
+      });
+    }
+
+    function formatDurationParts(value) {
+      const parts = value.split(':').map(Number);
+      return {
+        hours: parts[0] || 0,
+        minutes: parts[1] || 0,
+        seconds: parts[2] || 0
+      };
+    }
+
+    function makeDurationFields(value) {
+      const parts = formatDurationParts(value);
+      const container = document.createElement('div');
+      container.className = 'timer-duration-fields';
+      const fields = {};
+      [['hours','Hours',24,parts.hours], ['minutes','Minutes',59,parts.minutes], ['seconds','Seconds',59,parts.seconds]]
+        .forEach(([name, title, max, initial]) => {
+          const label = document.createElement('label');
+          const text = document.createElement('span');
+          text.textContent = title;
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.name = name;
+          input.min = '0';
+          input.max = String(max);
+          input.value = String(initial);
+          input.required = true;
+          fields[name] = input;
+          label.append(text, input);
+          container.appendChild(label);
+        });
+      return { container, fields };
+    }
+
+    function durationValue(fields) {
+      const pad = value => String(value).padStart(2, '0');
+      return pad(fields.hours.value) + ':' +
+        pad(fields.minutes.value) + ':' +
+        pad(fields.seconds.value);
+    }
+
+    function makeWavPicker() {
+      const container = document.createElement('span');
+      container.className = 'wav-picker';
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.wav,audio/wav,audio/x-wav';
+      input.setAttribute('aria-label', 'Choose WAV file');
+      const choose = document.createElement('button');
+      choose.type = 'button';
+      choose.textContent = 'Choose WAV file';
+      choose.addEventListener('click', () => input.click());
+      const fileName = document.createElement('span');
+      fileName.className = 'wav-file-name';
+      fileName.textContent = 'No replacement file selected';
+      input.addEventListener('change', () => {
+        fileName.textContent = input.files.length
+          ? input.files[0].name
+          : 'No replacement file selected';
+      });
+      container.append(input, choose, fileName);
+      return { container, input };
+    }
+
+    function fillPayload(targetForm, payload) {
+      payload.set('name', targetForm.elements.name.value);
+      payload.set('time', targetForm.elements.time.value);
+      payload.set('volume', targetForm.elements.volume.value);
+      targetForm.querySelectorAll('input[name="day"]:checked')
+        .forEach(day => payload.append('day', day.value));
+      appendSpeakerSelection(targetForm, payload);
+    }
+
+    async function uploadAlarmAudio(alarm, input, button, status, onUploaded) {
+      const file = input.files[0];
+      if (!file) {
+        status.textContent = 'Choose a WAV file first.';
+        return;
+      }
+      button.disabled = true;
+      try {
+        if (!file.name.toLowerCase().endsWith('.wav')) {
+          throw new Error('Choose a WAV file (.wav).');
+        }
+        status.textContent = 'Uploading WAV file...';
+        const audio = new FormData();
+        audio.append('audio', file, file.name);
+        const response = await fetch('/api/audio?id=' + encodeURIComponent(alarm.id), {
+          method: 'POST',
+          body: audio
+        });
+        if (!response.ok) throw new Error(await response.text());
+        status.textContent = 'WAV file uploaded. It will play at alarm time.';
+        input.value = '';
+        input.parentElement.querySelector('.wav-file-name').textContent =
+          'No replacement file selected';
+        onUploaded();
+      } catch (error) {
+        status.textContent = 'WAV upload failed: ' + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function timerAction(timer, action) {
+      const payload = new URLSearchParams();
+      payload.set('action', action);
+      const response = await fetch('/api/timers?id=' + timer.id, {
+        method: 'PUT',
+        body: payload
+      });
+      if (!response.ok) throw new Error(await response.text());
+      await loadTimers();
+    }
+
+    async function confirmCompletedTimerDelete(timer) {
+      const id = String(timer.id);
+      if (completedTimerPrompts.has(id)) return;
+      completedTimerPrompts.add(id);
+      if (!window.confirm('Timer "' + timer.name + '" is done. Delete it?')) return;
+      try {
+        const response = await fetch('/api/timers?id=' + encodeURIComponent(id), {
+          method: 'DELETE'
+        });
+        if (!response.ok) throw new Error(await response.text());
+        if (String(openTimerId) === id) openTimerId = null;
+        await loadTimers(null);
+      } catch (error) {
+        clockStatus.textContent = 'Could not delete completed timer: ' + error.message;
+      }
+    }
+
+    async function checkTimerCompletion(id) {
+      const key = String(id);
+      if (checkingTimerCompletion.has(key) || completedTimerPrompts.has(key)) return;
+      checkingTimerCompletion.add(key);
+      let retry = false;
+      try {
+        const response = await fetch('/api/timers');
+        if (!response.ok) throw new Error(await response.text());
+        const data = await response.json();
+        const timer = data.timers.find(item => String(item.id) === key);
+        if (!timer) return;
+        if (!timer.running) {
+          if (timer.remaining === '00:00:00') await confirmCompletedTimerDelete(timer);
+          return;
+        }
+        retry = true;
+      } catch (error) {
+        clockStatus.textContent = 'Could not check completed timer: ' + error.message;
+      } finally {
+        checkingTimerCompletion.delete(key);
+      }
+      if (retry) setTimeout(() => checkTimerCompletion(id), 1000);
+    }
+
+    async function uploadTimerAudio(timer, input, button, status, onUploaded) {
+      const file = input.files[0];
+      if (!file) {
+        status.textContent = 'Choose a WAV file first.';
+        return;
+      }
+      button.disabled = true;
+      try {
+        if (!file.name.toLowerCase().endsWith('.wav')) {
+          throw new Error('Choose a WAV file (.wav).');
+        }
+        status.textContent = 'Uploading WAV file...';
+        const audio = new FormData();
+        audio.append('audio', file, file.name);
+        const response = await fetch('/api/audio?type=timer&id=' + encodeURIComponent(timer.id), {
+          method: 'POST',
+          body: audio
+        });
+        if (!response.ok) throw new Error(await response.text());
+        status.textContent = 'WAV file uploaded. It will play when the timer finishes.';
+        input.value = '';
+        input.parentElement.querySelector('.wav-file-name').textContent =
+          'No replacement file selected';
+        onUploaded();
+      } catch (error) {
+        status.textContent = 'WAV upload failed: ' + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function loadTimers(requestedOpenId) {
+      if (requestedOpenId === undefined) {
+        const currentlyOpen = timerList.querySelector('.timer[open]');
+        requestedOpenId = currentlyOpen ? Number(currentlyOpen.dataset.id) : openTimerId;
+      }
+      const response = await fetch('/api/timers');
+      if (!response.ok) throw new Error(await response.text());
+      const data = await response.json();
+      timerList.replaceChildren();
+      if (!data.timers.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'No timers yet.';
+        timerList.appendChild(empty);
+        return;
+      }
+      data.timers.forEach(timer => {
+        const card = document.createElement('details');
+        card.className = 'timer';
+        card.dataset.id = timer.id;
+        card.open = timer.id === requestedOpenId;
+        if (card.open) openTimerId = timer.id;
+        const summary = document.createElement('summary');
+        const summaryMain = document.createElement('span');
+        summaryMain.className = 'timer-summary-main';
+        const name = document.createElement('h2');
+        name.textContent = timer.name;
+        const time = document.createElement('div');
+        time.className = 'timer-time';
+        time.textContent = timer.remaining;
+        const remainingParts = timer.remaining.split(':').map(Number);
+        time.dataset.remaining = String(
+          remainingParts[0] * 3600 + remainingParts[1] * 60 + remainingParts[2]
+        );
+        time.dataset.running = timer.running ? 'true' : 'false';
+        const info = document.createElement('div');
+        info.className = 'timer-info';
+        info.textContent = timer.running
+          ? 'Running · Volume ' + timer.volume + '% · ' + describeSpeakers(timer.speakerMask)
+          : 'Stopped · Volume ' + timer.volume + '% · ' + describeSpeakers(timer.speakerMask);
+        summaryMain.append(name, time, info);
+        const summaryActions = document.createElement('span');
+        summaryActions.className = 'timer-summary-actions';
+        const summaryRemove = document.createElement('button');
+        summaryRemove.type = 'button';
+        summaryRemove.textContent = 'Delete';
+        summaryRemove.addEventListener('click', async event => {
+          event.stopPropagation();
+          if (!window.confirm('Delete timer "' + timer.name + '"?')) return;
+          try {
+            const result = await fetch('/api/timers?id=' + timer.id, { method: 'DELETE' });
+            if (!result.ok) throw new Error(await result.text());
+            openTimerId = null;
+            await loadTimers(null);
+          } catch (actionError) {
+            clockStatus.textContent = 'Timer action failed: ' + actionError.message;
+          }
+        });
+        const summaryReset = document.createElement('button');
+        summaryReset.type = 'button';
+        summaryReset.textContent = 'Reset';
+        summaryReset.addEventListener('click', async event => {
+          event.stopPropagation();
+          try { await timerAction(timer, 'reset'); }
+          catch (actionError) { clockStatus.textContent = 'Timer action failed: ' + actionError.message; }
+        });
+        const summaryToggle = document.createElement('button');
+        summaryToggle.type = 'button';
+        summaryToggle.textContent = timer.running ? 'Pause' : 'Start';
+        summaryToggle.addEventListener('click', async event => {
+          event.stopPropagation();
+          try { await timerAction(timer, timer.running ? 'pause' : 'start'); }
+          catch (actionError) { clockStatus.textContent = 'Timer action failed: ' + actionError.message; }
+        });
+        summaryActions.append(summaryRemove, summaryReset, summaryToggle);
+        summary.append(summaryMain, summaryActions);
+        summary.addEventListener('click', event => {
+          if (event.target.closest('button')) return;
+          openTimerId = card.open ? null : timer.id;
+        });
+
+        const editor = document.createElement('form');
+        editor.className = 'timer-editor';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.name = 'name';
+        nameInput.maxLength = 31;
+        nameInput.required = true;
+        nameInput.value = timer.name;
+        addField(editor, 'Name', nameInput);
+        const duration = makeDurationFields(timer.duration);
+        addField(editor, 'Duration', duration.container);
+        const volumeInput = document.createElement('input');
+        volumeInput.type = 'range';
+        volumeInput.name = 'volume';
+        volumeInput.min = '1';
+        volumeInput.max = '100';
+        volumeInput.value = timer.volume;
+        const volumeOutput = document.createElement('output');
+        volumeOutput.textContent = timer.volume + '%';
+        const volumeLine = document.createElement('span');
+        volumeLine.className = 'volume-line';
+        volumeLine.append(volumeInput, volumeOutput);
+        addField(editor, 'Volume', volumeLine);
+        volumeInput.addEventListener('input', () => {
+          volumeOutput.textContent = volumeInput.value + '%';
+        });
+        const speakerPicker = document.createElement('span');
+        setSpeakerPicker(speakerPicker, timer.speakerMask);
+        addField(editor, 'Play on', speakerPicker);
+        const wavPicker = makeWavPicker();
+        const audioInput = wavPicker.input;
+        addField(editor, 'Timer sound (WAV)', wavPicker.container);
+        const audioStatus = document.createElement('p');
+        audioStatus.className = 'timer-info';
+        audioStatus.textContent = timer.hasAudio
+          ? 'WAV already uploaded. It will play when the timer finishes; choose another WAV to replace it.'
+          : 'No WAV file uploaded; the default beep will play.';
+        const uploadButton = document.createElement('button');
+        uploadButton.type = 'button';
+        uploadButton.textContent = 'Upload WAV';
+        uploadButton.disabled = true;
+        audioInput.addEventListener('change', () => {
+          uploadButton.disabled = !audioInput.files.length;
+        });
+        uploadButton.addEventListener('click', () => {
+          uploadTimerAudio(timer, audioInput, uploadButton, audioStatus, () => {
+            timer.hasAudio = true;
+          });
+        });
+        const audioControls = document.createElement('div');
+        audioControls.className = 'audio-controls';
+        audioControls.append(uploadButton, audioStatus);
+        editor.appendChild(audioControls);
+
+        const error = document.createElement('p');
+        error.className = 'edit-error';
+        error.setAttribute('role', 'alert');
+        const actions = document.createElement('div');
+        actions.className = 'form-actions';
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Delete';
+        remove.addEventListener('click', async () => {
+          if (!window.confirm('Delete timer "' + timer.name + '"?')) return;
+          try {
+            const result = await fetch('/api/timers?id=' + timer.id, { method: 'DELETE' });
+            if (!result.ok) throw new Error(await result.text());
+            openTimerId = null;
+            await loadTimers(null);
+          } catch (deleteError) {
+            error.textContent = deleteError.message;
+          }
+        });
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.textContent = 'Reset';
+        reset.addEventListener('click', async () => {
+          try { await timerAction(timer, 'reset'); }
+          catch (actionError) { error.textContent = actionError.message; }
+        });
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.textContent = timer.running ? 'Pause' : 'Start';
+        toggle.addEventListener('click', async () => {
+          try { await timerAction(timer, timer.running ? 'pause' : 'start'); }
+          catch (actionError) { error.textContent = actionError.message; }
+        });
+        const save = document.createElement('button');
+        save.type = 'submit';
+        save.className = 'primary';
+        save.textContent = 'Save changes';
+        actions.append(remove, reset, toggle, save);
+        editor.append(error, actions);
+
+        const hasChanges = () =>
+          nameInput.value !== timer.name ||
+          durationValue(duration.fields) !== timer.duration ||
+          Number(volumeInput.value) !== timer.volume ||
+          readSpeakerMask(editor) !== timer.speakerMask;
+        const updateActionLabel = () => {
+          const changed = hasChanges();
+          save.textContent = changed ? 'Save changes' : 'Cancel';
+          save.classList.toggle('primary', changed);
+        };
+        editor.addEventListener('input', updateActionLabel);
+        editor.addEventListener('change', updateActionLabel);
+        updateActionLabel();
+        editor.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (!hasChanges()) {
+            card.open = false;
+            openTimerId = null;
+            return;
+          }
+          const payload = new URLSearchParams();
+          payload.set('name', nameInput.value);
+          payload.set('duration', durationValue(duration.fields));
+          payload.set('volume', volumeInput.value);
+          appendSpeakerSelection(editor, payload);
+          save.disabled = true;
+          error.textContent = '';
+          try {
+            const result = await fetch('/api/timers?id=' + timer.id, {
+              method: 'PUT',
+              body: payload
+            });
+            if (!result.ok) throw new Error(await result.text());
+            openTimerId = null;
+            await loadTimers(null);
+          } catch (saveError) {
+            error.textContent = saveError.message;
+          } finally {
+            save.disabled = false;
+          }
+        });
+        card.append(summary, editor);
+        timerList.appendChild(card);
+      });
+      data.timers.forEach(timer => {
+        if (!timer.running && timer.remaining === '00:00:00') {
+          confirmCompletedTimerDelete(timer);
+        }
+      });
+    }
+
+    async function loadAlarms(requestedOpenId) {
+      if (requestedOpenId === undefined) {
+        const currentlyOpen = list.querySelector('.alarm[open]');
+        requestedOpenId = currentlyOpen ? Number(currentlyOpen.dataset.id) : openAlarmId;
+      }
+      const response = await fetch('/api/alarms');
+      if (!response.ok) throw new Error(await response.text());
+      const data = await response.json();
+      clockStatus.textContent = data.clockReady
+        ? 'Clock synced. Alarm times use America/Los_Angeles.'
+        : 'Waiting for network time sync; alarms will run when the clock is synced.';
+      list.replaceChildren();
+      if (!data.alarms.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'No alarms yet.';
+        list.appendChild(empty);
+      }
+      data.alarms.forEach(alarm => {
+        const card = document.createElement('details');
+        card.className = 'alarm';
+        card.dataset.id = alarm.id;
+        card.open = alarm.id === requestedOpenId;
+        if (card.open) openAlarmId = alarm.id;
+        const summary = document.createElement('summary');
+        const summaryMain = document.createElement('span');
+        summaryMain.className = 'alarm-summary-main';
+        const name = document.createElement('h2');
+        name.textContent = alarm.name;
+        const time = document.createElement('div');
+        time.className = 'alarm-time';
+        time.textContent = alarm.time;
+        const info = document.createElement('div');
+        info.className = 'alarm-info';
+        info.textContent = alarm.days.map((day, index) => day ? dayNames[index] : '').filter(Boolean).join(', ')
+          + ' · Volume ' + alarm.volume + '% · ' + (alarm.hasAudio ? 'Uploaded WAV' : 'Default beep')
+          + ' · ' + describeSpeakers(alarm.speakerMask);
+        summaryMain.append(name, time, info);
+        summary.appendChild(summaryMain);
+        summary.addEventListener('click', () => {
+          openAlarmId = card.open ? null : alarm.id;
+        });
+        const editor = document.createElement('form');
+        editor.className = 'alarm-editor';
+        let audioChanged = false;
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.name = 'name';
+        nameInput.maxLength = 31;
+        nameInput.required = true;
+        nameInput.value = alarm.name;
+        addField(editor, 'Name', nameInput);
+        const timeInput = document.createElement('input');
+        timeInput.type = 'time';
+        timeInput.step = '1';
+        timeInput.name = 'time';
+        timeInput.required = true;
+        timeInput.value = alarm.time;
+        addField(editor, 'Time', timeInput);
+        const volumeInput = document.createElement('input');
+        volumeInput.type = 'range';
+        volumeInput.name = 'volume';
+        volumeInput.min = '1';
+        volumeInput.max = '100';
+        volumeInput.value = alarm.volume;
+        const volumeOutput = document.createElement('output');
+        volumeOutput.textContent = alarm.volume + '%';
+        const volumeLine = document.createElement('span');
+        volumeLine.className = 'volume-line';
+        volumeLine.append(volumeInput, volumeOutput);
+        addField(editor, 'Volume', volumeLine);
+        volumeInput.addEventListener('input', () => {
+          volumeOutput.textContent = volumeInput.value + '%';
+        });
+        const speakerPicker = document.createElement('span');
+        setSpeakerPicker(speakerPicker, alarm.speakerMask);
+        addField(editor, 'Play on', speakerPicker);
+        const dayOptions = document.createElement('div');
+        dayOptions.className = 'day-options';
+        alarm.days.forEach((selected, day) => {
+          dayOptions.appendChild(makeDayToggle(day, selected));
+        });
+        const daysLabel = document.createElement('div');
+        daysLabel.textContent = 'Repeat on';
+        editor.append(daysLabel, dayOptions);
+        const wavPicker = makeWavPicker();
+        const audioInput = wavPicker.input;
+        addField(editor, 'Alarm sound (WAV)', wavPicker.container);
+        const audioStatus = document.createElement('p');
+        audioStatus.className = 'alarm-info';
+        audioStatus.textContent = alarm.hasAudio
+          ? 'WAV already uploaded. It will play for this alarm; choose another WAV to replace it.'
+          : 'No WAV file uploaded; the default beep will play.';
+        const uploadButton = document.createElement('button');
+        uploadButton.type = 'button';
+        uploadButton.textContent = 'Upload WAV';
+        uploadButton.disabled = true;
+        audioInput.addEventListener('change', () => {
+          uploadButton.disabled = !audioInput.files.length;
+        });
+        uploadButton.addEventListener('click', () => {
+          uploadAlarmAudio(alarm, audioInput, uploadButton, audioStatus, () => {
+            audioChanged = true;
+            alarm.hasAudio = true;
+            info.textContent = alarm.days.map((day, index) => day ? dayNames[index] : '').filter(Boolean).join(', ')
+              + ' · Volume ' + alarm.volume + '% · Uploaded WAV · '
+              + describeSpeakers(alarm.speakerMask);
+            updateActionLabel();
+          });
+        });
+        const audioControls = document.createElement('div');
+        audioControls.className = 'audio-controls';
+        audioControls.append(uploadButton, audioStatus);
+        editor.appendChild(audioControls);
+        const error = document.createElement('p');
+        error.className = 'edit-error';
+        error.setAttribute('role', 'alert');
+        const actions = document.createElement('div');
+        actions.className = 'form-actions';
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Delete';
+        remove.addEventListener('click', async () => {
+          if (!window.confirm('Delete alarm "' + alarm.name + '"?')) return;
+          try {
+            const result = await fetch('/api/alarms?id=' + alarm.id, { method: 'DELETE' });
+            if (!result.ok) throw new Error(await result.text());
+            openAlarmId = null;
+            await loadAlarms(null);
+          } catch (deleteError) {
+            error.textContent = deleteError.message;
+          }
+        });
+        const save = document.createElement('button');
+        save.type = 'submit';
+        save.className = 'primary';
+        save.textContent = 'Save changes';
+        actions.append(remove, save);
+        editor.append(error, actions);
+        const hasChanges = () => {
+          const daysChanged = Array.from(editor.querySelectorAll('input[name="day"]'))
+            .some((day, index) => day.checked !== alarm.days[index]);
+          return audioChanged ||
+            nameInput.value !== alarm.name ||
+            timeInput.value !== alarm.time ||
+            Number(volumeInput.value) !== alarm.volume ||
+            readSpeakerMask(editor) !== alarm.speakerMask ||
+            daysChanged;
+        };
+        const updateActionLabel = () => {
+          const changed = hasChanges();
+          save.textContent = changed ? 'Save changes' : 'Cancel';
+          save.classList.toggle('primary', changed);
+        };
+        editor.addEventListener('input', updateActionLabel);
+        editor.addEventListener('change', updateActionLabel);
+        updateActionLabel();
+        editor.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (!hasChanges()) {
+            card.open = false;
+            openAlarmId = null;
+            return;
+          }
+          const payload = new URLSearchParams();
+          fillPayload(editor, payload);
+          save.disabled = true;
+          error.textContent = '';
+          try {
+            const result = await fetch('/api/alarms?id=' + alarm.id, {
+              method: 'PUT',
+              body: payload
+            });
+            if (!result.ok) throw new Error(await result.text());
+            openAlarmId = null;
+            await loadAlarms(null);
+          } catch (saveError) {
+            error.textContent = saveError.message;
+          } finally {
+            save.disabled = false;
+          }
+        });
+        card.append(summary, editor);
+        list.appendChild(card);
+      });
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const payload = new URLSearchParams();
+      fillPayload(form, payload);
+      const error = document.getElementById('formError');
+      error.textContent = '';
+      try {
+        const response = await fetch('/api/alarms', { method: 'POST', body: payload });
+        if (!response.ok) throw new Error(await response.text());
+        const created = await response.json();
+        dialog.close();
+        openAlarmId = created.id;
+        await loadAlarms(created.id);
+      } catch (saveError) {
+        error.textContent = saveError.message;
+      }
+    });
+
+    timerForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const payload = new URLSearchParams();
+      payload.set('name', timerForm.elements.name.value);
+      const timerDuration =
+        String(timerForm.elements.hours.value).padStart(2, '0') + ':' +
+        String(timerForm.elements.minutes.value).padStart(2, '0') + ':' +
+        String(timerForm.elements.seconds.value).padStart(2, '0');
+      payload.set('duration', timerDuration);
+      payload.set('volume', timerForm.elements.volume.value);
+      appendSpeakerSelection(timerForm, payload);
+      const error = document.getElementById('timerFormError');
+      error.textContent = '';
+      try {
+        const response = await fetch('/api/timers', { method: 'POST', body: payload });
+        if (!response.ok) throw new Error(await response.text());
+        const created = await response.json();
+        timerDialog.close();
+        openTimerId = created.id;
+        await loadTimers(created.id);
+      } catch (saveError) {
+        error.textContent = saveError.message;
+      }
+    });
+
+    speakerForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const payload = new URLSearchParams();
+      payload.set('name', speakerForm.elements.name.value);
+      payload.set('ip', speakerForm.elements.ip.value);
+      const error = document.getElementById('speakerFormError');
+      error.textContent = '';
+      try {
+        const response = await fetch('/api/speakers', { method: 'POST', body: payload });
+        if (!response.ok) throw new Error(await response.text());
+        speakerDialog.close();
+        await loadSpeakers();
+      } catch (saveError) {
+        error.textContent = saveError.message;
+        await loadSpeakers().catch(loadError => {
+          clockStatus.textContent = 'Could not refresh speakers: ' + loadError.message;
+        });
+      }
+    });
+
+    loadSpeakers().then(() => Promise.all([loadAlarms(), loadTimers()])).catch(error => {
+      clockStatus.textContent = 'Could not load speaker settings: ' + error.message;
+    });
+    setInterval(() => {
+      timerList.querySelectorAll('.timer-time').forEach(time => {
+        if (time.dataset.running !== 'true') return;
+        let remaining = Math.max(0, Number(time.dataset.remaining) - 1);
+        time.dataset.remaining = String(remaining);
+        const hours = Math.floor(remaining / 3600);
+        const minutes = Math.floor((remaining % 3600) / 60);
+        const seconds = remaining % 60;
+        time.textContent =
+          String(hours).padStart(2, '0') + ':' +
+          String(minutes).padStart(2, '0') + ':' +
+          String(seconds).padStart(2, '0');
+        if (remaining === 0) {
+          const card = time.closest('.timer');
+          if (card) checkTimerCompletion(card.dataset.id);
+        }
+      });
+    }, 1000);
+    setInterval(() => {
+      if (dialog.open || timerDialog.open ||
+          list.querySelector('.alarm[open]') ||
+          timerList.querySelector('.timer[open]')) return;
+      loadAlarms().catch(error => {
+        clockStatus.textContent = 'Could not refresh alarms: ' + error.message;
+      });
+      loadTimers().catch(error => {
+        clockStatus.textContent += ' Could not refresh timers: ' + error.message;
+      });
+    }, 30000);
+  </script>
+</body>
+</html>

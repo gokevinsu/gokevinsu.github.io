@@ -33,28 +33,32 @@ window.PROJECTS = [
     mainFile: "speakerAlarm.ino",
     board: "ESP32-S3",
     language: "C++ · Arduino",
-    updated: "Nov 2026",
+    updated: "Dec 2026",
+    speakerSim: true,
     photoAlt:
       "ESP32 board connected by colored jumper wires to a small amplifier board and a round 8 Ω speaker",
     summary:
-      "A Wi-Fi alarm clock with no screen or buttons. You set alarms and timers from a web page the board serves itself.",
+      "A Wi-Fi alarm clock that schedules alarms and timers on a host ESP32-S3 and streams sound to separate wireless speakers.",
     description: [
-      "The ESP32-S3 joins the home Wi-Fi, sets its clock from internet time servers, and hosts its own web page at speakeralarm.local. From any phone or laptop on the same network you can add, edit and delete alarms and countdown timers.",
-      "When an alarm goes off, sound plays through an I2S amplifier and speaker: either a built-in tone or a WAV file you uploaded through the same page.",
+      "A host ESP32-S3 joins Wi-Fi, syncs its clock over the internet and serves a web page at speakeralarm.local. From a phone or laptop on the same network you can manage alarms, countdown timers and speakers.",
+      "Separate ESP32-S3 audio nodes receive sound over Wi-Fi and play it through an I2S amplifier and speaker. Each alarm or timer can target all speakers or a selection, using a default tone or its own uploaded WAV file.",
+      "The preview below reflects the latest local firmware changes, including the separate speaker-node sketch; those changes may not yet be published in the linked repository.",
     ],
     features: [
-      "Up to 20 named alarms, each with its own time, volume and days of the week",
-      "Up to 20 countdown timers",
-      "Upload a custom WAV file as the alarm sound (stored in the board's flash)",
+      "Up to 20 named alarms, each with its own time, volume, repeat days and speaker selection",
+      "Up to 20 countdown timers with start, pause and reset",
+      "Register up to 16 speaker nodes by IP address and test them from the page",
+      "Upload a separate WAV for each alarm or timer, stored on the host",
+      "Stream audio to selected speakers over UDP",
       "Clock set automatically over NTP, Pacific time with daylight saving",
-      "Alarms are saved to flash and survive a power cut",
+      "Alarms, timers and speaker settings are saved to flash",
       "Open it at http://speakeralarm.local/ or by IP address",
     ],
     parts: [
-      "ESP32-S3 development board",
-      "I2S class-D amplifier with a shutdown/enable pin (e.g. MAX98357A)",
-      "8 Ω, 2 W speaker",
-      "USB power",
+      "ESP32-S3 development board for the host",
+      "ESP32-S3 development board for each speaker node",
+      "I2S class-D amplifier with a shutdown/enable pin (e.g. MAX98357A) per node",
+      "8 Ω, 2 W speaker and USB power for each node",
     ],
     // Wiring: each part lists its pins and what they connect to.
     // "GPIO 15" = a board pin; "amp:OUT+" = pin OUT+ on the part with id "amp".
@@ -84,6 +88,8 @@ window.PROJECTS = [
     },
     notes: [
       "Wi-Fi name and password go in secrets.h, which is kept out of git. Copy secrets.example.h to get started.",
+      "The wiring shown is for a speaker node; the host runs a separate sketch and streams audio over Wi-Fi.",
+      "Reserve an IP address for each node in your router. WAV files must be PCM, 8- or 16-bit, mono or stereo, at 8–48 kHz.",
     ],
   },
 
@@ -95,6 +101,7 @@ window.PROJECTS = [
     board: "Raspberry Pi Pico",
     language: "C++ · Arduino",
     updated: "Nov 2026",
+    pianoSim: true,
     photoAlt:
       "Hand-soldered perfboard with a Raspberry Pi Pico, three round buzzers, a small OLED screen and two rows of push buttons",
     summary:
@@ -115,6 +122,7 @@ window.PROJECTS = [
       "Raspberry Pi Pico",
       "13 push buttons (12 keys + song button)",
       "3 passive piezo buzzers",
+      "3× IRLB8721 N-channel MOSFETs",
       "SSD1306 128×64 I2C OLED",
     ],
     circuit: {
@@ -145,12 +153,31 @@ window.PROJECTS = [
           wires: [{ pin: "SW", to: "GP16" }],
         },
         {
+          id: "mosfet1",
+          label: "IRLB8721 #1",
+          note: "MOSFET, Source to GND",
+          wires: [{ pin: "Gate", to: "GP18" }],
+        },
+        {
+          id: "mosfet2",
+          label: "IRLB8721 #2",
+          note: "MOSFET, Source to GND",
+          wires: [{ pin: "Gate", to: "GP19" }],
+        },
+        {
+          id: "mosfet3",
+          label: "IRLB8721 #3",
+          note: "MOSFET, Source to GND",
+          wires: [{ pin: "Gate", to: "GP20" }],
+        },
+        {
           id: "buzzers",
           label: "Buzzers",
+          note: "+ to power",
           wires: [
-            { pin: "1", to: "GP18" },
-            { pin: "2", to: "GP19" },
-            { pin: "3", to: "GP20" },
+            { pin: "1 (−)", to: "mosfet1:Drain" },
+            { pin: "2 (−)", to: "mosfet2:Drain" },
+            { pin: "3 (−)", to: "mosfet3:Drain" },
           ],
         },
         {
@@ -166,6 +193,7 @@ window.PROJECTS = [
     },
     notes: [
       "Buttons connect their pin to GND; the Pico's internal pull-ups do the rest.",
+      "Each buzzer is driven low-side by an IRLB8721 MOSFET (Source to GND, Drain to buzzer −, buzzer + to power).",
     ],
   },
 
