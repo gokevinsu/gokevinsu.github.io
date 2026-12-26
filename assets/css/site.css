@@ -104,6 +104,7 @@ img { max-width: 100%; display: block; }
   border-bottom: 1px solid var(--line);
 }
 .topbar__inner { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.topbar__nav { display: flex; align-items: center; gap: 8px; }
 
 .brand {
   display: inline-flex;
@@ -151,6 +152,12 @@ img { max-width: 100%; display: block; }
   background: var(--card);
 }
 .topbar__link:hover { color: var(--ink); border-color: var(--line-strong); }
+
+@media (max-width: 430px) {
+  .brand { gap: 6px; font-size: 14px; }
+  .topbar__nav { gap: 4px; }
+  .topbar__link { gap: 4px; padding: 6px; font-size: 13px; }
+}
 
 /* ---------- hero ---------- */
 .hero { padding: 72px 0 40px; }
@@ -703,6 +710,45 @@ p.circuit__caption { margin: 0; }
 .pager__link:hover { color: var(--ink); border-color: var(--accent); }
 .pager__link--next { text-align: right; }
 .pager__dir { font-size: 12px; font-weight: 500; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+
+/* ---------- password lock simulator ---------- */
+.lock-sim {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.lock-sim__help { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+.lock-sim__help:last-child { margin: 16px 0 0; }
+.lock-sim__device { width: min(100%, 300px); }
+.lock-sim__display {
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 3px solid #52683b;
+  border-radius: var(--radius-sm);
+  background: #d3e6a3;
+  color: #23351c;
+  font: 16px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.lock-sim__keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.lock-sim button {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.lock-sim button:hover { border-color: var(--accent); }
+.lock-sim__state, .lock-sim__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.lock-sim__status { margin: 0; font-size: 14px; }
+.lock-sim__indicator { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--muted); }
+.lock-sim__indicator.is-unlocked { background: #27864e; }
+.lock-sim__indicator.is-locked-out { background: #c03232; }
+.lock-sim__logs { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 
 /* ---------- piano simulator ---------- */
 .piano-sim {

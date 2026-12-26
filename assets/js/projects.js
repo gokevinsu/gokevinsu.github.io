@@ -42,7 +42,7 @@ window.PROJECTS = [
     description: [
       "A host ESP32-S3 joins Wi-Fi, syncs its clock over the internet and serves a web page at speakeralarm.local. From a phone or laptop on the same network you can manage alarms, countdown timers and speakers.",
       "Separate ESP32-S3 audio nodes receive sound over Wi-Fi and play it through an I2S amplifier and speaker. Each alarm or timer can target all speakers or a selection, using a default tone or its own uploaded WAV file.",
-      "The preview below reflects the latest local firmware changes, including the separate speaker-node sketch; those changes may not yet be published in the linked repository.",
+      "The simulation reflects the latest local firmware changes, including the separate speaker-node sketch; those changes may not yet be published in the linked repository.",
     ],
     features: [
       "Up to 20 named alarms, each with its own time, volume, repeat days and speaker selection",
@@ -292,6 +292,7 @@ window.PROJECTS = [
     boardGuess: true,
     language: "C++ · Arduino",
     updated: "Jul 2026",
+    passwordLockSim: true,
     summary:
       "A keypad door lock with user and admin PINs, lockout after three wrong tries, and a timestamped event log.",
     description: [

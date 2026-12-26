@@ -10,18 +10,23 @@ index.html                  home page (project grid)
 projects/<slug>/index.html  one small page per project
 projects/<slug>/photo.jpg   project photo        (add these)
 projects/<slug>/wiring.svg  optional hand-drawn wiring diagram
+projectsimulations/         interactive project simulations
 assets/js/projects.js       ALL the content: text, parts, and each project's circuit
 assets/js/site.js           turns projects.js into pages
 assets/css/site.css         styles
 ```
 
 The Speaker Alarm preview uses a snapshot of the `PAGE` HTML from the local
-firmware sketch in `projects/speakerAlarm/simulation.html`. When the firmware
+firmware sketch in `projectsimulations/simulation.html`. When the firmware
 page changes, replace that snapshot and keep the `simulation.js` script tag in
 its head. `simulation.js` provides an in-memory stand-in for the device API.
 WAV uploads stay in browser memory and are lost on reload. Add a simulated
 speaker and interact with the preview to enable audio playback; the browser may
 restrict audio or timers in background tabs. No real speakers are contacted.
+
+The Password Lock simulation uses demo PINs 1111 (user) and 0000 (admin).
+Its latch, door, clock and joystick are virtual, and its changes and logs reset
+on reload. It does not simulate sound or the firmware's keypad spam protection.
 
 ## Add a photo
 

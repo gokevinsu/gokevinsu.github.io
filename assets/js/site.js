@@ -1,7 +1,7 @@
 /*
  * Renders the home page and project pages from the data in projects.js.
  * Each page's <body> says where the site root is (data-root) and, on a project
- * page, which project to show (data-project).
+ * page, which project to show (data-project) or which special page to show (data-page).
  */
 (function () {
   "use strict";
@@ -111,10 +111,15 @@
         { class: "wrap topbar__inner" },
         h("a", { class: "brand", href: `${root}/` }, h("span", { class: "brand__chip", "aria-hidden": "true" }), site.name),
         h(
-          "a",
-          { class: "topbar__link", href: site.github, rel: "me noopener" },
-          icon("github"),
-          h("span", {}, "GitHub")
+          "nav",
+          { class: "topbar__nav", "aria-label": "Site navigation" },
+          h("a", { class: "topbar__link", href: `${root}/projectsimulations/` }, "Simulations"),
+          h(
+            "a",
+            { class: "topbar__link", href: site.github, rel: "me noopener" },
+            icon("github"),
+            h("span", {}, "GitHub")
+          )
         )
       )
     );
@@ -784,6 +789,7 @@
 
     window.addEventListener("keydown", (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && e.target.closest && e.target.closest(".lock-sim")) return;
       const tag = e.target && e.target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const k = byCode.get(e.code);
@@ -810,6 +816,50 @@
         statusEl
       ),
       keyboard
+    );
+  }
+
+  function renderSimulations() {
+    document.title = `Project Simulations · ${site.name}`;
+    document.getElementById("app").replaceChildren(
+      siteHeader(),
+      h(
+        "main",
+        { id: "main", class: "wrap narrow" },
+        h(
+          "header",
+          { class: "project-head" },
+          h("a", { class: "crumb", href: `${root}/` }, "← All projects"),
+          h("h1", { class: "project-head__title" }, "Project Simulations"),
+          h("p", { class: "project-head__summary" }, "Try interactive previews of these projects in your browser.")
+        ),
+        section(
+          "Piano",
+          "piano",
+          h("p", {}, h("a", { href: `${root}/projects/piano/` }, "View the Piano project")),
+          pianoSimulator()
+        ),
+        section(
+          "Password Lock",
+          "password-lock",
+          h("p", {}, h("a", { href: `${root}/projects/password-lock/` }, "View the Password Lock project")),
+          window.createPasswordLockSimulator(h)
+        ),
+        section(
+          "Speaker Alarm",
+          "speakerAlarm",
+          h("p", {}, h("a", { href: `${root}/projects/speakerAlarm/` }, "View the Speaker Alarm project")),
+          h("p", { class: "speaker-sim__note" }, "This preview uses the latest local firmware's web page with a simulated device. Add a simulated speaker and interact with the preview to enable browser audio. Alarms and timers play through this device while the preview is open; browser audio and background restrictions may affect playback. WAV files, alarms, timers and speakers last until the preview reloads and are never sent to real speakers."),
+          h("a", { href: `${root}/projectsimulations/simulation.html`, target: "_blank", rel: "noopener" }, "Open preview in a new tab"),
+          h("iframe", {
+            class: "speaker-sim__frame",
+            src: `${root}/projectsimulations/simulation.html`,
+            title: "Speaker Alarm web page simulation",
+            loading: "lazy",
+          })
+        )
+      ),
+      siteFooter()
     );
   }
 
@@ -857,19 +907,9 @@
           p.features && p.features.length ? h("ul", { class: "features" }, p.features.map((f) => h("li", {}, f))) : null
         ),
 
-        p.pianoSim ? section("Try it", "try-it", pianoSimulator()) : null,
-        p.speakerSim ? section(
-          "Try the web page",
-          "try-it",
-          h("p", { class: "speaker-sim__note" }, "This preview uses the latest local firmware's web page with a simulated device. Add a simulated speaker and interact with the preview to enable browser audio. Alarms and timers play through this device while the preview is open; browser audio and background restrictions may affect playback. WAV files, alarms, timers and speakers last until the preview reloads and are never sent to real speakers."),
-          h("a", { href: `${root}/projects/speakerAlarm/simulation.html`, target: "_blank", rel: "noopener" }, "Open preview in a new tab"),
-          h("iframe", {
-            class: "speaker-sim__frame",
-            src: `${root}/projects/speakerAlarm/simulation.html`,
-            title: "Speaker Alarm web page simulation",
-            loading: "lazy",
-          })
-        ) : null,
+        p.pianoSim || p.speakerSim || p.passwordLockSim
+          ? section("Try it", "try-it", h("a", { href: `${root}/projectsimulations/#${p.slug}` }, "Open simulation"))
+          : null,
 
         section(
           "Wiring",
@@ -905,5 +945,6 @@
 
   // --- go ------------------------------------------------------------------------
   if (body.dataset.project) renderProject(body.dataset.project);
+  else if (body.dataset.page === "simulations") renderSimulations();
   else renderHome();
 })();
