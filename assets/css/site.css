@@ -758,6 +758,32 @@ p.circuit__caption { margin: 0; }
   padding: 18px 20px 20px;
   box-shadow: var(--shadow);
 }
+.piano-sim__console { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 16px; }
+.piano-sim__oled {
+  display: grid;
+  place-items: center;
+  width: 192px;
+  height: 96px;
+  padding: 8px;
+  border: 5px solid #34383b;
+  border-radius: var(--radius-sm);
+  background: #070d10;
+  color: #e6faff;
+  font: 600 15px/1.3 var(--font-mono);
+  text-align: center;
+}
+.piano-sim__song-control { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; color: var(--muted); font-size: 13px; }
+.piano-sim__song-button {
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.piano-sim__song-button:hover { border-color: var(--accent); }
+.piano-sim__song-button[aria-pressed="true"] { border-color: var(--pcb); background: var(--pcb-wash); }
 .piano-sim__bar {
   display: flex;
   flex-wrap: wrap;

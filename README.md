@@ -28,6 +28,10 @@ The Password Lock simulation uses demo PINs 1111 (user) and 0000 (admin).
 Its latch, door, clock and joystick are virtual, and its changes and logs reset
 on reload. It does not simulate sound or the firmware's keypad spam protection.
 
+The Piano simulation's song button toggles between free play and the firmware's
+15-song playlist. The OLED shows the current mode or song and sleeps after five
+minutes of inactivity; the song button wakes it.
+
 ## Add a photo
 
 Drop the file into the project's folder as `photo.jpg` (or `.jpeg`, `.png`, `.webp`).

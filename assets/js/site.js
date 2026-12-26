@@ -654,6 +654,14 @@
     const keyEls = new Map();
     const buzzerEls = [];
     const statusEl = h("p", { class: "piano-sim__status", "aria-live": "polite" }, "Press ~ 1 2 3 4 5 6 7 8 9 0 - or click keys.");
+    const oled = h("div", { class: "piano-sim__oled", role: "status", "aria-label": "Piano OLED display" }, "Free Play");
+    const songButton = h("button", { class: "piano-sim__song-button", type: "button", "aria-pressed": "false" }, "Song button");
+    const songs = window.PIANO_SONGS;
+    let playingSong = false;
+    let sleeping = false;
+    let songIndex = 0;
+    let songTimer = null;
+    let idleTimer = null;
     let ignoredTimer = null;
 
     function updateReadout(message) {
@@ -674,10 +682,29 @@
           updateReadout();
         }, 1200);
       } else if (!statusEl.classList.contains("is-warn")) {
-        statusEl.textContent = activeCount
-          ? `${activeCount} / ${MAX_VOICES} buzzers active`
-          : "Press ~ 1 2 3 4 5 6 7 8 9 0 - or click keys.";
+        statusEl.textContent = sleeping
+          ? "Sleeping — press the song button to wake."
+          : playingSong
+            ? "Playing songs — press the song button for free play."
+            : activeCount
+              ? `${activeCount} / ${MAX_VOICES} buzzers active`
+              : "Press ~ 1 2 3 4 5 6 7 8 9 0 - or click keys.";
       }
+    }
+
+    function scheduleSleep() {
+      clearTimeout(idleTimer);
+      if (playingSong || sleeping) return;
+      idleTimer = setTimeout(() => {
+        if (activeByCode.size) {
+          scheduleSleep();
+          return;
+        }
+        sleeping = true;
+        oled.textContent = "";
+        oled.setAttribute("aria-label", "Piano OLED display off");
+        updateReadout();
+      }, 300000);
     }
 
     function startVoice(k) {
@@ -711,7 +738,8 @@
     }
 
     function pressKey(k) {
-      if (!k || activeByCode.has(k.code)) return;
+      if (!k || playingSong || sleeping || activeByCode.has(k.code)) return;
+      scheduleSleep();
       const slotIdx = slots.indexOf(null);
       const el = keyEls.get(k.code);
       if (slotIdx === -1) {
@@ -739,11 +767,83 @@
       const el = keyEls.get(k.code);
       if (el) el.classList.remove("is-active");
       updateReadout();
+      scheduleSleep();
     }
 
     function releaseAll() {
       for (const k of keys) releaseKey(k);
     }
+
+    function stopSongTone() {
+      const entry = slots[0];
+      if (entry && entry.code === "song") {
+        entry.stop();
+        slots[0] = null;
+      }
+      updateReadout();
+    }
+
+    function noteLabel(freq) {
+      const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+      const names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+      return `${names[(midi % 12 + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+    }
+
+    function playSong() {
+      const song = songs[songIndex];
+      let noteIndex = 0;
+      oled.textContent = song.name;
+      updateReadout();
+
+      function nextNote() {
+        if (noteIndex >= song.melody.length) {
+          songTimer = setTimeout(() => {
+            songIndex = (songIndex + 1) % songs.length;
+            playSong();
+          }, 1000);
+          return;
+        }
+        const frequency = song.melody[noteIndex];
+        const duration = song.duration[noteIndex++];
+        if (frequency) {
+          slots[0] = { code: "song", label: noteLabel(frequency), stop: startVoice({ freq: frequency }) };
+          updateReadout();
+        }
+        songTimer = setTimeout(() => {
+          stopSongTone();
+          songTimer = setTimeout(nextNote, song.gap);
+        }, duration);
+      }
+      nextNote();
+    }
+
+    songButton.addEventListener("click", () => {
+      if (sleeping) {
+        sleeping = false;
+        oled.setAttribute("aria-label", "Piano OLED display");
+        oled.textContent = "Free Play";
+        updateReadout();
+        scheduleSleep();
+        return;
+      }
+      if (playingSong) {
+        playingSong = false;
+        clearTimeout(songTimer);
+        stopSongTone();
+        songButton.setAttribute("aria-pressed", "false");
+        oled.textContent = "Free Play";
+        updateReadout();
+        scheduleSleep();
+      } else {
+        releaseAll();
+        clearTimeout(idleTimer);
+        clearTimeout(ignoredTimer);
+        statusEl.classList.remove("is-warn");
+        playingSong = true;
+        songButton.setAttribute("aria-pressed", "true");
+        playSong();
+      }
+    });
 
     const keyboard = h("div", { class: "piano-keys", role: "group", "aria-label": "Piano keyboard" });
     const whites = h("div", { class: "piano-keys__whites" });
@@ -806,9 +906,16 @@
       if (document.hidden) releaseAll();
     });
 
+    scheduleSleep();
     return h(
       "div",
       { class: "piano-sim" },
+      h(
+        "div",
+        { class: "piano-sim__console" },
+        oled,
+        h("div", { class: "piano-sim__song-control" }, songButton, h("span", {}, "Start or stop the songs"))
+      ),
       h(
         "div",
         { class: "piano-sim__bar" },
