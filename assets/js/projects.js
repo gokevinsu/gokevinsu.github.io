@@ -205,6 +205,7 @@ window.PROJECTS = [
     board: "ESP32-S3",
     language: "C++ · Arduino",
     updated: "Dec 2026",
+    game2Sim: true,
     photoAlt:
       "Front of the console: a small OLED screen on a breadboard between two groups of push buttons arranged like game-controller D-pads",
     morePhotos: [

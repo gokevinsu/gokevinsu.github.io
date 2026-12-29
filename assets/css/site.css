@@ -918,6 +918,186 @@ p.circuit__caption { margin: 0; }
   .piano-key__bind { font-size: 11px; min-width: 19px; height: 19px; }
 }
 
+/* ---------- game console simulator ---------- */
+.game2-sim {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.game2-sim__help { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+.game2-sim__help:last-child { margin: 16px 0 0; }
+
+/* The breadboard: power rails along the long edges, rows of holes between them. */
+.game2-sim__device {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 30px 14px;
+  border: 1px solid #cfccc2;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(#3a7fd0, #3a7fd0) center 9px / calc(100% - 28px) 2px no-repeat,
+    linear-gradient(#d8434e, #d8434e) center 19px / calc(100% - 28px) 2px no-repeat,
+    linear-gradient(#3a7fd0, #3a7fd0) center calc(100% - 19px) / calc(100% - 28px) 2px no-repeat,
+    linear-gradient(#d8434e, #d8434e) center calc(100% - 9px) / calc(100% - 28px) 2px no-repeat,
+    radial-gradient(circle, #d3d0c8 1.6px, transparent 2px) center / 12px 12px,
+    #f4f3ef;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.game2-sim__device.is-turned { transform: rotate(180deg); }
+
+.game2-sim__oled {
+  padding: 14px 10px 24px;
+  border-radius: 6px;
+  background: #14568c;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.game2-sim__screen {
+  display: block;
+  width: 384px;
+  max-width: 100%;
+  background: #05090c;
+  outline: 4px solid #05090c;
+  image-rendering: pixelated;
+}
+
+.game2-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-auto-rows: 44px;
+  gap: 4px;
+}
+.game2-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #8d8f92;
+  border-radius: 5px;
+  background: linear-gradient(145deg, #d9dbdd, #a9acaf);
+  cursor: pointer;
+  touch-action: none;
+}
+.game2-btn--up { grid-area: 1 / 2; }
+.game2-btn--left { grid-area: 2 / 1; }
+.game2-btn--right { grid-area: 2 / 3; }
+.game2-btn--down { grid-area: 3 / 2; }
+.game2-pad--left .game2-btn--select { grid-area: 4 / 3; }
+.game2-pad--right .game2-btn--select { grid-area: 4 / 1; }
+.game2-btn__cap {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #1d1e20;
+  color: #f1f1ee;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 2px 0 #000;
+}
+.game2-btn:hover .game2-btn__cap { background: #34363a; }
+.game2-btn.is-down .game2-btn__cap { background: var(--accent); color: #fff; box-shadow: none; transform: translateY(2px); }
+.game2-btn__label {
+  position: absolute;
+  top: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f4f3ef;
+  color: #1b1c1e;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.game2-pad--left .game2-btn__label { right: calc(100% + 6px); }
+.game2-pad--right .game2-btn__label { left: calc(100% + 6px); }
+.is-turned .game2-btn__cap,
+.is-turned .game2-btn__label { rotate: 180deg; }
+
+.game2-sim__status { min-height: 3.2em; margin: 14px 0 0; font-size: 15px; }
+.game2-sim__controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.game2-sim__controls button {
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.game2-sim__controls button:hover { border-color: var(--accent); }
+
+/* The pretend computer for Mouse mode. Its colors stay the same in dark mode, like the console's. */
+.game2-pc {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 14px;
+  height: 230px;
+  margin-top: 12px;
+  padding: 16px;
+  overflow: hidden;
+  border: 6px solid #2b2e32;
+  border-radius: 10px;
+  background: #3f7f86;
+  color: #1b1c1e;
+}
+.game2-pc[hidden], .game2-pc__menu[hidden] { display: none; }
+.game2-pc__window {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #1b1c1e;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+.game2-pc__title { padding: 3px 10px; background: #e4e1d8; font-size: 13px; font-weight: 600; }
+.game2-pc__paper { flex: 1; width: 100%; min-height: 0; }
+.game2-pc__notes { flex: 1; overflow: hidden; padding: 8px 10px; font-size: 13.5px; line-height: 1.45; }
+.game2-pc__notes p { margin: 0 0 8px; }
+.game2-pc__menu {
+  position: absolute;
+  padding: 4px;
+  border: 1px solid #1b1c1e;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13.5px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+.game2-pc__item { padding: 4px 12px; border-radius: 4px; white-space: nowrap; }
+.game2-pc__item.is-over { background: #2458a6; color: #fff; }
+.game2-pc__pointer { position: absolute; top: 0; left: 0; width: 14px; height: 21px; pointer-events: none; }
+.game2-pc__pointer svg { display: block; width: 100%; height: 100%; }
+
+/* Not enough room side by side: screen on top, pads underneath. */
+@media (max-width: 880px) {
+  .game2-sim__device { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 20px; }
+  .game2-pad { justify-self: start; }
+  .game2-pad--right { justify-self: end; }
+  .game2-sim__oled { grid-area: 1 / 1 / 2 / 3; justify-self: center; }
+}
+@media (max-width: 520px) {
+  .game2-sim { padding: 14px 12px; }
+  .game2-sim__device { padding-inline: 8px; }
+  .game2-sim__screen { width: 256px; }
+  .game2-pad { grid-template-columns: repeat(3, 42px); grid-auto-rows: 42px; gap: 3px; }
+  .game2-pc { gap: 8px; padding: 10px; }
+}
+@media (max-width: 370px) {
+  .game2-sim__device { column-gap: 6px; }
+  .game2-pad { grid-template-columns: repeat(3, 36px); grid-auto-rows: 36px; }
+}
+
 /* ---------- footer ---------- */
 .footer { border-top: 1px solid var(--line); background: var(--card); }
 .footer__inner {

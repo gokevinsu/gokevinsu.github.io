@@ -32,6 +32,19 @@ The Piano simulation's song button toggles between free play and the firmware's
 15-song playlist. The OLED shows the current mode or song and sleeps after five
 minutes of inactivity; the song button wakes it.
 
+The Mini Game Console simulation is `game2.ino` as of December 20, 2026 (commit `ac39737`,
+plus the Duel select-button fix), rewritten in JavaScript. Games and settings added to the
+sketch since then aren't in it yet. Functions have the same names in the same order, so
+changes to the sketch can be copied across to its file:
+
+- `assets/js/game2-firmware.js`: the games, menus and settings, plus the board's timing
+- `assets/js/oled-screen.js`: the screen, with the font and shapes from the Adafruit GFX library
+- `assets/js/game2-sim.js`: the buttons, keyboard and Mouse mode's pretend computer
+
+High scores, settings and saved 2048 games are kept in the browser's local storage. The game
+only runs while the console is on screen. Its speed assumes each screen redraw takes 24 ms
+(`DISPLAY_MS`), worked out from the OLED library's 400 kHz bus speed rather than measured.
+
 ## Add a photo
 
 Drop the file into the project's folder as `photo.jpg` (or `.jpeg`, `.png`, `.webp`).

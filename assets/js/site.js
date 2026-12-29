@@ -947,6 +947,12 @@
           pianoSimulator()
         ),
         section(
+          "Mini Game Console",
+          "game2",
+          h("p", {}, h("a", { href: `${root}/projects/game2/` }, "View the Mini Game Console project")),
+          window.createGame2Simulator(h)
+        ),
+        section(
           "Password Lock",
           "password-lock",
           h("p", {}, h("a", { href: `${root}/projects/password-lock/` }, "View the Password Lock project")),
@@ -1014,7 +1020,7 @@
           p.features && p.features.length ? h("ul", { class: "features" }, p.features.map((f) => h("li", {}, f))) : null
         ),
 
-        p.pianoSim || p.speakerSim || p.passwordLockSim
+        p.pianoSim || p.speakerSim || p.passwordLockSim || p.game2Sim
           ? section("Try it", "try-it", h("a", { href: `${root}/projectsimulations/#${p.slug}` }, "Open simulation"))
           : null,
 
